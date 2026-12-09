@@ -1,0 +1,633 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+    <meta http-equiv="Pragma" content="no-cache">
+    <meta http-equiv="Expires" content="0">
+    <script>
+        if (/[?&]inboxpage=1\b/.test(location.search)) {
+            window.__IS_INBOX_MOBILE_PAGE__ = true;
+            document.documentElement.classList.add('is-mobile-inbox-page');
+            var vp = document.querySelector('meta[name="viewport"]');
+            if (vp) vp.setAttribute('content', 'width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover');
+        }
+    </script>
+    <meta name="description" content="MatrixNode IP 二维码生成：支持 Egern (iOS) 与 v2rayNG (Android) 的节点分发、台账打表与逆向提取，全程本地解析。">
+    <meta name="color-scheme" content="light dark">
+    <meta name="theme-color" content="#8ec5fc" media="(prefers-color-scheme: light)">
+    <meta name="theme-color" content="#151a28" media="(prefers-color-scheme: dark)">
+    <title>MatrixNode IP 二维码生成 · Beta</title>
+
+    <link rel="icon" href="images/logo.png" type="image/png">
+    <link rel="preload" as="image" href="images/logo.png" fetchpriority="high">
+    <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+    <link rel="dns-prefetch" href="https://cdn.jsdelivr.net">
+    <link rel="stylesheet" href="css/style.css?v=20261209">
+
+    <!-- 第三方依赖：defer 保证按序执行且不阻塞解析，integrity 防止 CDN 内容被篡改 -->
+    <script src="https://cdn.jsdelivr.net/npm/qrcode@1.5.1/build/qrcode.min.js"
+            integrity="sha384-HGmnkDZJy7mRkoARekrrj0VjEFSh9a0Z8qxGri/kTTAJkgR8hqD1lHsYSh3JdzRi"
+            crossorigin="anonymous" defer></script>
+    <script src="https://cdn.jsdelivr.net/npm/echarts@5.5.0/dist/echarts.min.js"
+            integrity="sha384-o5uz97et3bErHvpKfD4Jz4n0JfhJDWABFuF4NP+iEEDxE1VwMWJ19QGR0lqFZnr6"
+            crossorigin="anonymous" defer></script>
+</head>
+<body class="light-mode">
+    <noscript>
+        <div class="noscript-tip">⚠️ 当前浏览器已禁用 JavaScript，二维码生成、台账打表等交互功能不可用。</div>
+    </noscript>
+
+    <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+    <canvas id="bgCanvas" aria-hidden="true"></canvas>
+    <video id="bgVideo" class="bg-video" autoplay muted loop playsinline preload="metadata" aria-hidden="true"></video>
+
+    <main class="container" id="mainWrapper">
+        <div class="sticky-top">
+            <header class="header">
+                <div class="header-brand">
+                    <button type="button" class="logo-box" onclick="triggerAdminCount()" title="系统标识（连点5次解锁后台）" aria-label="系统标识">
+                        <img src="images/logo.png" alt="Logo" class="main-logo" width="40" height="40" decoding="async" onerror="imgFallback(this)">
+                        <span class="emoji-fallback is-lg">🌐</span>
+                    </button>
+                    <div class="header-title">
+                        <div class="header-title-row">
+                            <h1>MatrixNode IP 二维码生成</h1>
+                            <span class="env-pill">BETA</span>
+                        </div>
+                        <div class="header-badges">
+                            <span class="header-badge">Egern (iOS)</span>
+                            <span class="header-badge">v2rayNG (Android)</span>
+                            <span class="header-badge is-accent">端到端加密本地解析</span>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="header-right-cluster">
+                    <div class="header-tools">
+                        <!-- 🎵 顶栏内嵌悬浮胶囊音乐控制台 -->
+                        <div class="music-player-widget" id="musicPlayerWidget" role="group" aria-label="背景音乐控制台">
+                            <audio id="bgAudio" preload="none" referrerpolicy="no-referrer"></audio>
+                            <img class="music-disc" id="musicDisc" src="images/logo.png" width="32" height="32" decoding="async"
+                                 role="button" tabindex="0" aria-label="播放或暂停背景音乐"
+                                 onclick="toggleMusic()" title="点击播放/暂停背景音乐" alt="专辑封面">
+                            <div class="music-content-wrap">
+                                <div class="music-header">
+                                    <div class="music-info">
+                                        <div class="music-title" id="musicTitle">加载中...</div>
+                                        <div class="music-time"><span id="currentTime">0:00</span> / <span id="totalTime">0:00</span></div>
+                                    </div>
+                                    <div class="music-controls">
+                                        <button type="button" class="ctrl-btn" id="playModeBtn" onclick="togglePlayMode()" title="顺序播放" aria-label="切换播放模式">🔁</button>
+                                        <button type="button" class="ctrl-btn" onclick="prevTrack()" title="上一首" aria-label="上一首">⏮</button>
+                                        <button type="button" class="ctrl-btn play-btn" id="playPauseBtn" onclick="toggleMusic()" title="播放/暂停" aria-label="播放或暂停">▶</button>
+                                        <button type="button" class="ctrl-btn" onclick="nextTrack()" title="下一首" aria-label="下一首">⏭</button>
+                                    </div>
+                                </div>
+                                <div class="progress-container" onclick="seekMusic(event)">
+                                    <div class="progress-bar" id="musicProgress"></div>
+                                </div>
+                                <div class="music-error-tip" id="musicErrorTip" role="alert" style="display:none;">⚠️ 该链接无法直接播放</div>
+                            </div>
+                        </div>
+                        <button type="button" class="theme-toggle" id="themeBtn" onclick="toggleTheme()" title="切换昼夜环境">🌙 夜间模式</button>
+                        <button type="button" class="feedback-btn" onclick="openFeedbackModal()" title="向组长提交系统建议">💡 建议</button>
+                    </div>
+
+                    <div class="header-stats">
+                        <div class="stat-box">
+                            <span class="stat-label"><span class="pulse-dot"></span>当前在线</span>
+                            <span class="stat-num" id="onlineCount">0</span>
+                        </div>
+                        <div class="stat-divider"></div>
+                        <div class="stat-box">
+                            <span class="stat-label">🚀 累计服务</span>
+                            <span class="stat-num" id="totalServedCount">0</span>
+                        </div>
+                    </div>
+                </div>
+            </header>
+
+            <nav class="tabs-nav" role="tablist" aria-label="功能模块切换">
+                <button type="button" class="tab-btn active" id="tabBtn-wifi"   role="tab" aria-selected="true"  aria-controls="wifi"       data-tab="wifi">📶 代理 &amp; WiFi</button>
+                <button type="button" class="tab-btn"        id="tabBtn-quick"  role="tab" aria-selected="false" aria-controls="quick"      data-tab="quick">⚡ IP 生成</button>
+                <button type="button" class="tab-btn"        id="tabBtn-batch"  role="tab" aria-selected="false" aria-controls="batch"      data-tab="batch">📋 填写 IP 报表</button>
+                <button type="button" class="tab-btn"        id="tabBtn-guide"  role="tab" aria-selected="false" aria-controls="guide"      data-tab="guide">📖 使用教程</button>
+                <button type="button" class="tab-btn"        id="tabBtn-single" role="tab" aria-selected="false" aria-controls="single"     data-tab="single">🔍 IP 提取</button>
+                <button type="button" class="tab-btn admin-tab-btn" id="adminTabBtn" role="tab" aria-selected="false" aria-controls="adminPanel" data-tab="adminPanel">🔒 审计大屏</button>
+            </nav>
+        </div>
+
+        <div class="content-body">
+
+            <!-- 模块 1: WiFi -->
+            <section class="tab-content active" id="wifi" role="tabpanel" aria-labelledby="tabBtn-wifi">
+                <div class="wifi-section-header">
+                    <h2 class="wifi-section-title mb-0" id="wifiSectionTitle">📶 代理 &amp; WiFi</h2>
+                    <button type="button" class="wifi-help-btn" id="secHelpBtn-wifi" onclick="openSectionHelp('wifi')" title="查看本区块说明" aria-label="查看本区块说明" style="display:none;">?</button>
+                </div>
+                <p class="wifi-section-tip" id="wifiSectionTip">💡 点击基础网络卡片可一键下发一键配置</p>
+
+                <!-- 动态基础网络卡片容器 (自动左对齐补位) -->
+                <div class="dynamic-cards-flex" id="baseWifiContainer"></div>
+
+                <!-- 软路由分流通道 (由审计后台开关控制显示/隐藏) -->
+                <section id="softRouterSection" style="display: none;">
+                    <div class="wifi-section-header mt-35">
+                        <h3 class="wifi-section-title mb-0"><span id="softRouterSectionTitle">软路由分流通道</span> <span class="soft-router-key">(全局密钥: <span id="softRouterKey"></span>)</span></h3>
+                        <button type="button" class="wifi-help-btn" id="secHelpBtn-softRouter" onclick="openSectionHelp('softRouter')" title="查看本区块说明" aria-label="查看本区块说明" style="display:none;">?</button>
+                    </div>
+                    <p class="wifi-section-tip" id="softRouterSectionTip" style="display:none;"></p>
+                    <div class="compact-grid-5">
+                        <button type="button" class="mini-btn" onclick="openModalWithImage('软路由Line-01', 'images/wifi6.jpg')">LINE-01</button>
+                        <button type="button" class="mini-btn" onclick="openModalWithImage('软路由Line-02', 'images/wifi7.jpg')">LINE-02</button>
+                        <button type="button" class="mini-btn" onclick="openModalWithImage('软路由Line-03', 'images/wifi8.jpg')">LINE-03</button>
+                        <button type="button" class="mini-btn" onclick="openModalWithImage('软路由Line-04', 'images/wifi9.jpg')">LINE-04</button>
+                        <button type="button" class="mini-btn" onclick="openModalWithImage('软路由Line-05', 'images/wifi10.jpg')">LINE-05</button>
+                        <button type="button" class="mini-btn" onclick="openModalWithImage('软路由Line-06', 'images/wifi11.jpg')">LINE-06</button>
+                        <button type="button" class="mini-btn" onclick="openModalWithImage('软路由Line-07', 'images/wifi12.jpg')">LINE-07</button>
+                        <button type="button" class="mini-btn" onclick="openModalWithImage('软路由Line-08', 'images/wifi13.jpg')">LINE-08</button>
+                        <button type="button" class="mini-btn" onclick="openModalWithImage('软路由Line-09', 'images/wifi14.jpg')">LINE-09</button>
+                        <button type="button" class="mini-btn" onclick="openModalWithImage('软路由Line-10', 'images/wifi15.jpg')">LINE-10</button>
+                    </div>
+                </section>
+
+                <div class="wifi-section-header mt-40">
+                    <h3 class="wifi-section-title mb-0" id="proxySectionTitle">前置代理二维码（扫码一键添加）</h3>
+                    <button type="button" class="wifi-help-btn" id="secHelpBtn-proxy" onclick="openSectionHelp('proxy')" title="查看本区块说明" aria-label="查看本区块说明" style="display:none;">?</button>
+                </div>
+                <p class="wifi-section-tip" id="proxySectionTip" style="display:none;"></p>
+                <div class="proxy-grid" id="proxyGrid"></div>
+
+                <div class="wifi-section-header mt-40">
+                    <h3 class="wifi-section-title mb-0" id="companySectionTitle">🏢 公司 WiFi 二维码</h3>
+                    <button type="button" class="wifi-help-btn" id="secHelpBtn-company" onclick="openSectionHelp('company')" title="查看本区块说明" aria-label="查看本区块说明" style="display:none;">?</button>
+                </div>
+                <p class="wifi-section-tip" id="companySectionTip" style="display:none;"></p>
+                <div class="company-grid" id="companyGrid"></div>
+            </section>
+
+            <!-- 模块 2: IP 生成 -->
+            <section class="tab-content" id="quick" role="tabpanel" aria-labelledby="tabBtn-quick">
+                <div class="wifi-section-header">
+                    <h2 class="wifi-section-title mb-0" id="quickSectionTitle">⚡ IP 二维码生成</h2>
+                    <button type="button" class="wifi-help-btn" id="secHelpBtn-quick" onclick="openSectionHelp('quick')" title="查看本区块说明" aria-label="查看本区块说明" style="display:none;">?</button>
+                </div>
+                <p class="wifi-section-tip" id="quickSectionTip" style="display:none;"></p>
+                <div class="split-layout">
+                    <div class="split-left">
+                        <div class="form-card">
+                            <div class="form-group">
+                                <label for="namePrefix">🏷️ 代理名称前缀 (可自定义)</label>
+                                <input type="text" id="namePrefix" value="Socks:USiOS" placeholder="自定义前缀，如：Socks:USiOS">
+                            </div>
+                            <div class="form-group">
+                                <label for="quickCode">📱 手机编码 (资产标签盘点号)</label>
+                                <input type="text" id="quickCode" inputmode="numeric" placeholder="请输入两位或三位手机数字编码，例如：257">
+                            </div>
+                            <div class="form-group">
+                                <label for="quickIp">🌐 智能提取 IP 信息 (支持空格、多重冒号及换行错乱)</label>
+                                <input type="text" id="quickIp" placeholder="粘贴凌乱的源数据，系统会自动清洗并分离格式">
+                            </div>
+                            <div class="btn-group mt-25">
+                                <button type="button" class="btn-primary" onclick="quickGenerateEgern()">🚀 生成 Egern 二维码</button>
+                                <button type="button" class="btn-green" onclick="quickGenerateV2ray()">🚀 生成 v2rayNG 二维码</button>
+                            </div>
+                        </div>
+
+                        <div class="result-box-wrap">
+                            <div class="result-header"><span>生成用于使用 Egern 的二维码</span><button type="button" class="copy-btn-small" onclick="copyToClipboard('quickEgernLink')">复制</button></div>
+                            <div class="result-content" id="quickEgernLink">点击上方生成按钮后，在此生成长链接...</div>
+                        </div>
+                        <div class="result-box-wrap mt-15">
+                            <div class="result-header"><span>生成用于使用 v2rayNG、NekoBox 的二维码</span><button type="button" class="copy-btn-small" onclick="copyToClipboard('quickV2rayLink')">复制</button></div>
+                            <div class="result-content" id="quickV2rayLink">点击上方生成按钮后，在此生成长链接...</div>
+                        </div>
+                    </div>
+                    <div class="split-right qr-centered-panel">
+                        <div class="qr-card-side">
+                            <h4>Egern 二维码 (iPhone)</h4>
+                            <div class="qr-box" id="quickEgernQr"><div class="qr-placeholder">等待生成中<br>生成后点击可全屏放大</div></div>
+                        </div>
+                        <div class="qr-card-side mt-20">
+                            <h4>v2rayNG 二维码 (Android)</h4>
+                            <div class="qr-box" id="quickV2rayQr"><div class="qr-placeholder">等待生成中<br>生成后点击可全屏放大</div></div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 网络测试模块 -->
+                <div class="net-test-section" id="netTestSection">
+                    <div class="net-test-header">
+                        <div class="wifi-section-header">
+                            <h3 class="wifi-section-title mb-0" id="netTestSectionTitle">🌐 网络测试</h3>
+                            <button type="button" class="wifi-help-btn" id="secHelpBtn-netTest" onclick="openSectionHelp('netTest')" title="查看本区块说明" aria-label="查看本区块说明" style="display:none;">?</button>
+                        </div>
+                        <p class="net-test-tip" id="netTestTipText">依次点击查看 IP 是否为获取的代理 IP 地址，建议纯净度≥90% 再打开社媒 App</p>
+                    </div>
+                    <div class="net-test-grid" id="netTestGrid"></div>
+                </div>
+            </section>
+
+            <!-- 模块 3: 填写 IP 报表 -->
+            <section class="tab-content" id="batch" role="tabpanel" aria-labelledby="tabBtn-batch">
+                <div class="wifi-section-header">
+                    <h2 class="wifi-section-title mb-0" id="batchSectionTitle">📋 填写 IP 报表</h2>
+                    <button type="button" class="wifi-help-btn" id="secHelpBtn-batch" onclick="openSectionHelp('batch')" title="查看本区块说明" aria-label="查看本区块说明" style="display:none;">?</button>
+                </div>
+                <p class="wifi-section-tip" id="batchSectionTip" style="display:none;"></p>
+                <div class="form-card">
+                    <div class="form-group">
+                        <label for="batchInput">批量灌入节点数据 (自动兼容中文冒号、空格断层等异常排版)</label>
+                        <textarea id="batchInput" rows="6" placeholder="请在此处一次性粘贴所有凌乱节点，系统将自动使用超强正则完成清洗及对齐"></textarea>
+                    </div>
+                    <div class="batch-action-bar">
+                        <div class="btn-group">
+                            <button type="button" class="btn-primary" onclick="batchGenerate()">⚡ 生成并并发测绘</button>
+                            <button type="button" class="btn-green" onclick="copyForExcel()">📋 点此复制 (Excel直贴对齐)</button>
+                            <div class="link-group ml-15">
+                                <a href="https://docs.google.com/spreadsheets/d/1BXupatu7XlxcB6xC20U36yIjrnr2CiqDXRKJPJnrgcc/edit?gid=0#gid=0" target="_blank" rel="noopener noreferrer" class="text-link">获取团队业务资产表</a>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="batch-options-row">
+                        <div class="input-wrapper flex-1">
+                            <span class="input-icon" aria-hidden="true">📱</span>
+                            <label class="sr-only" for="batchPhoneInput">手机编号</label>
+                            <input type="text" id="batchPhoneInput" placeholder="手机编号 (选填，自动注入)">
+                        </div>
+                        <div class="input-wrapper flex-1">
+                            <span class="input-icon" aria-hidden="true">👤</span>
+                            <label class="sr-only" for="batchNameInput">使用人姓名</label>
+                            <input type="text" id="batchNameInput" placeholder="使用人姓名 (选填，自动注入)">
+                        </div>
+                    </div>
+                </div>
+
+                <div class="table-scroll">
+                    <table class="batch-table" id="batchTable">
+                        <thead>
+                            <tr>
+                                <th scope="col">手机编号</th>
+                                <th scope="col">使用人</th>
+                                <th scope="col">ip地址</th>
+                                <th scope="col">国家/地区</th>
+                                <th scope="col">州/省</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr><td colspan="5" class="table-empty">等待注入节点数据以进行多链路并发洗表...</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+
+                <!-- 区块一：📱 手机 App 下载（App Store） -->
+                <div class="batch-extra-section" id="appStoreSection">
+                    <div class="wifi-section-header">
+                        <h3 class="wifi-section-title mb-0" id="appStoreSectionTitle">📱 手机 App 下载（App Store）</h3>
+                        <button type="button" class="wifi-help-btn" id="secHelpBtn-appStore" onclick="openSectionHelp('appStore')" title="查看本区块说明" aria-label="查看本区块说明" style="display:none;">?</button>
+                    </div>
+                    <p class="wifi-section-tip" id="appStoreSectionTip" style="display:none;"></p>
+                    <div class="app-dl-grid" id="appStoreGrid"></div>
+                </div>
+
+                <!-- 区块二：💻 电脑软件 -->
+                <div class="batch-extra-section" id="pcSoftSection">
+                    <div class="wifi-section-header">
+                        <h3 class="wifi-section-title mb-0" id="pcSoftSectionTitle">💻 电脑软件</h3>
+                        <button type="button" class="wifi-help-btn" id="secHelpBtn-pcSoft" onclick="openSectionHelp('pcSoft')" title="查看本区块说明" aria-label="查看本区块说明" style="display:none;">?</button>
+                    </div>
+                    <p class="wifi-section-tip" id="pcSoftSectionTip" style="display:none;"></p>
+                    <div class="pc-soft-grid" id="pcSoftGrid"></div>
+                </div>
+
+                <!-- 区块三：🔒 隐藏专区（默认完全不显示，后台开启总开关后才出现） -->
+                <div class="batch-extra-section" id="secretZoneSection" style="display:none;">
+                    <div class="wifi-section-header">
+                        <h3 class="wifi-section-title mb-0" id="secretZoneSectionTitle">🔒 隐藏专区</h3>
+                        <button type="button" class="wifi-help-btn" id="secHelpBtn-secretZone" onclick="openSectionHelp('secretZone')" title="查看本区块说明" aria-label="查看本区块说明" style="display:none;">?</button>
+                    </div>
+                    <p class="wifi-section-tip" id="secretZoneSectionTip" style="display:none;"></p>
+                    <div class="app-dl-grid" id="secretZoneGrid"></div>
+                </div>
+            </section>
+
+            <!-- 模块 4: 使用教程 -->
+            <section class="tab-content" id="guide" role="tabpanel" aria-labelledby="tabBtn-guide">
+                <div class="guide-section help-content" id="guideContentContainer"></div>
+            </section>
+
+            <!-- 模块 5: 逆向提取与高仿代理检测 -->
+            <section class="tab-content" id="single" role="tabpanel" aria-labelledby="tabBtn-single">
+                <div class="wifi-section-header">
+                    <h2 class="wifi-section-title mb-0" id="singleSectionTitle">🔍 IP 提取与代理检测</h2>
+                    <button type="button" class="wifi-help-btn" id="secHelpBtn-single" onclick="openSectionHelp('single')" title="查看本区块说明" aria-label="查看本区块说明" style="display:none;">?</button>
+                </div>
+                <p class="wifi-section-tip" id="singleSectionTip" style="display:none;"></p>
+                <div class="split-layout">
+                    <div class="split-left">
+                        <div class="form-card">
+                            <div class="form-group">
+                                <label for="singleLink">🔗 逆向读取 Egern 链接 / 或智能清洗异常 IP 文本</label>
+                                <textarea id="singleLink" rows="5" placeholder="粘贴 Egern json 链接，或者粘贴带空格/中文冒号的异常 IP 文本"></textarea>
+                            </div>
+                            <div class="btn-group">
+                                <button type="button" class="btn-pink" onclick="generateIPInfo()">📋 启动链路还原<br>和代理检测</button>
+                                <button type="button" class="btn-ghost" onclick="copyIPInfo()">复制明文</button>
+                                <button type="button" class="btn-ghost" onclick="clearSingleInfo()">清空</button>
+                            </div>
+                        </div>
+                        <div class="result-box-wrap">
+                            <div class="result-header"><span>提取出的明文结果流 (Output)</span></div>
+                            <div class="result-content result-highlight" id="singleIpResult">等待逆向解析...</div>
+                        </div>
+
+                        <div class="test-result-box" id="proxyTestResult" style="display: none; margin-top: 20px;"></div>
+                    </div>
+
+                    <div class="split-right qr-centered-panel">
+                        <div class="qr-card-side">
+                            <h4>对应解析基准码</h4>
+                            <div class="qr-box" id="singleQr"><div class="qr-placeholder">解析成功后镜像显示</div></div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- 模块 6: 审计大屏 -->
+            <section class="tab-content" id="adminPanel" role="tabpanel" aria-labelledby="adminTabBtn">
+                <div class="cms-shortcut-banner" onclick="openShortcutModal()" role="button" tabindex="0" title="点击查看快捷键说明">
+                    <span>⌨️ 快捷键：按 <kbd>?</kbd> 查看</span>
+                    <span class="cms-shortcut-banner-sub">Ctrl/Cmd + Alt + 1~7 跳转分区 · Ctrl/Cmd + Alt + S 保存内容</span>
+                </div>
+
+                <!-- 审计大屏区块 1：概览与同步 -->
+                <div class="cms-card cms-section is-collapsed" id="adminOverviewSection">
+                    <div class="cms-sec-head" onclick="toggleAdminBlock('adminOverviewSection')">
+                        <div class="cms-sec-title-wrap">
+                            <h4>🔒 行为审计与风控大屏</h4>
+                            <span class="cms-sec-stat">系统全量数据访问与流水同步</span>
+                        </div>
+                        <button type="button" class="cms-collapse-btn" aria-expanded="false" onclick="event.stopPropagation(); toggleAdminBlock('adminOverviewSection')">展开 ▾</button>
+                    </div>
+                    <div class="cms-sec-body">
+                        <p class="admin-desc" style="margin-top:0;">系统已激活全量数据访问权限。可查验全团队的访问特征、位置信标、业务打表记录及建议反馈。</p>
+                        <div class="btn-group">
+                            <button type="button" class="btn-primary" onclick="refreshAdminLogs()">🔄 同步云端流水</button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 审计大屏区块 2：历史趋势图 -->
+                <div class="cms-card cms-section is-collapsed" id="adminChartSection">
+                    <div class="cms-sec-head" onclick="toggleAdminBlock('adminChartSection')">
+                        <div class="cms-sec-title-wrap">
+                            <h4>📈 平台出勤访问与交互频次历史趋势</h4>
+                            <span class="cms-sec-stat">ECharts 实时统计图表</span>
+                        </div>
+                        <button type="button" class="cms-collapse-btn" aria-expanded="false" onclick="event.stopPropagation(); toggleAdminBlock('adminChartSection')">展开 ▾</button>
+                    </div>
+                    <div class="cms-sec-body">
+                        <div class="chart-head">
+                            <div class="chart-title-wrap">
+                                <span class="chart-caliber-note" id="chartCaliberNote">统计口径：按访问次数（仅统计 ACCESS_LOG 真实记录，趋势图始终显示真实值）</span>
+                            </div>
+                            <div class="chart-caliber-switch" role="group" aria-label="访问量统计口径切换">
+                                <button type="button" class="chart-caliber-btn active" id="caliberBtn-pv" data-caliber="pv" onclick="setChartCaliber('pv')">按访问次数</button>
+                                <button type="button" class="chart-caliber-btn" id="caliberBtn-uv" data-caliber="uv" onclick="setChartCaliber('uv')">按 IP+日期 去重</button>
+                            </div>
+                        </div>
+
+                        <div class="chart-toolbar">
+                            <div class="chart-date-group">
+                                <label for="chartDateFrom">开始日期</label>
+                                <input type="date" id="chartDateFrom" class="chart-date-input">
+                                <span class="chart-date-sep">至</span>
+                                <label for="chartDateTo">结束日期</label>
+                                <input type="date" id="chartDateTo" class="chart-date-input">
+                            </div>
+                            <div class="chart-preset-group" role="group" aria-label="快捷日期区间">
+                                <button type="button" class="chart-preset-btn" data-preset="7d" onclick="setChartDatePreset('7d')">近7天</button>
+                                <button type="button" class="chart-preset-btn" data-preset="30d" onclick="setChartDatePreset('30d')">近30天</button>
+                                <button type="button" class="chart-preset-btn active" data-preset="all" onclick="setChartDatePreset('all')">全部</button>
+                            </div>
+                            <button type="button" class="btn-primary chart-query-btn" onclick="queryTrafficRange()">🔍 查询</button>
+                        </div>
+
+                        <div class="chart-kpi-bar" id="chartKpiBar">
+                            <div class="chart-kpi-item is-access"><span class="kpi-label">🌐 页面访问 (ACCESS_LOG)</span><strong class="kpi-val" id="kpiAccessCount">0</strong></div>
+                            <div class="chart-kpi-item is-single"><span class="kpi-label">⚡ 快捷生成 (SINGLE_GEN)</span><strong class="kpi-val" id="kpiSingleGenCount">0</strong></div>
+                            <div class="chart-kpi-item is-test"><span class="kpi-label">🔍 代理测试 (PROXY_TEST)</span><strong class="kpi-val" id="kpiProxyTestCount">0</strong></div>
+                            <div class="chart-kpi-item is-feedback"><span class="kpi-label">💡 建议反馈 (FEEDBACK)</span><strong class="kpi-val" id="kpiFeedbackCount">0</strong></div>
+                        </div>
+
+                        <div id="trafficChart" class="chart-box"></div>
+                    </div>
+                </div>
+
+                <div id="adminControlContainer"></div>
+                <div id="cmsContainer"></div>
+
+                <!-- 扫码收件箱审计区块（默认折叠） -->
+                <div class="cms-card cms-section is-collapsed" id="adminInboxSection">
+                    <div class="cms-sec-head" onclick="toggleAdminBlock('adminInboxSection')">
+                        <div class="cms-sec-title-wrap">
+                            <h4>📨 扫码收件箱（房间：MatrixNode · Google 表格 MN_Inbox）</h4>
+                            <span class="cms-sec-stat">全量云端备份记录</span>
+                        </div>
+                        <button type="button" class="cms-collapse-btn" aria-expanded="false" onclick="event.stopPropagation(); toggleAdminBlock('adminInboxSection')">展开 ▾</button>
+                    </div>
+                    <div class="cms-sec-body">
+                        <div class="cms-card-head" style="margin-bottom: 10px;">
+                            <span style="font-size:12.5px; color:var(--text-muted);">所有设备通过扫码或收件箱提交的文字与图片均完整备份在 Google 表格 <code>MN_Inbox</code> 中。</span>
+                            <div class="cms-actions">
+                                <button type="button" class="btn-ghost" onclick="openInboxQr()">📱 打开上传二维码</button>
+                                <button type="button" class="btn-primary" onclick="if(window.refreshAdminInbox)window.refreshAdminInbox()">🔄 刷新收件箱</button>
+                            </div>
+                        </div>
+                        <div class="table-scroll" style="margin-top: 8px;">
+                            <table class="batch-table" id="adminInboxTable">
+                                <thead>
+                                    <tr>
+                                        <th scope="col">时间</th>
+                                        <th scope="col">类型</th>
+                                        <th scope="col">文字</th>
+                                        <th scope="col">图片缩略图</th>
+                                        <th scope="col">OCR 文字</th>
+                                        <th scope="col">图片链接</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="adminInboxTbody">
+                                    <tr><td colspan="6" class="table-empty">展开后自动拉取或点击右上角「🔄 刷新收件箱」同步记录...</td></tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 实时流水溯源表区块（默认折叠） -->
+                <div class="cms-card cms-section is-collapsed" id="adminLogSection">
+                    <div class="cms-sec-head" onclick="toggleAdminBlock('adminLogSection')">
+                        <div class="cms-sec-title-wrap">
+                            <h4>📋 实时行为流水溯源总表（Google 表格 MN_Logs）</h4>
+                            <span class="cms-sec-stat">访问 / 生成 / 测试 / 反馈明细</span>
+                        </div>
+                        <button type="button" class="cms-collapse-btn" aria-expanded="false" onclick="event.stopPropagation(); toggleAdminBlock('adminLogSection')">展开 ▾</button>
+                    </div>
+                    <div class="cms-sec-body">
+                        <div class="table-scroll" style="margin-top: 4px;">
+                            <table class="batch-table" id="adminLogTable">
+                                <thead>
+                                    <tr>
+                                        <th scope="col">时间标量 (Timestamp)</th>
+                                        <th scope="col">操作源 (Operator/Host)</th>
+                                        <th scope="col">信标定点 (Location/Gateway)</th>
+                                        <th scope="col">行为分类 (Event)</th>
+                                        <th scope="col">流水详情溯源 (Payload)</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <tr><td colspan="5" class="table-empty">正在从 Google Sheets 通道拉取流水总线...</td></tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+        </div>
+    </main>
+
+    <!-- 普通扫码大图弹窗 -->
+    <div class="wifi-modal" id="wifiModal" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+        <div class="wifi-modal-content">
+            <button type="button" class="wifi-modal-close" onclick="closeWifiModal()" aria-label="关闭弹窗">×</button>
+            <div class="modal-qr-box" id="modalQrBox"></div>
+            <div class="modal-title" id="modalTitle"></div>
+        </div>
+    </div>
+
+    <!-- 💡 问号点击打开的自适应大图使用教程弹窗 -->
+    <div class="auto-modal" id="wifiGuideModal" role="dialog" aria-modal="true" aria-label="使用说明大图">
+        <div class="auto-modal-content">
+            <button type="button" class="auto-modal-close" onclick="closeWifiGuideModal()" title="关闭说明" aria-label="关闭说明">×</button>
+            <img id="wifiGuideImg" src="images/@Ads%20tutorial.jpg" loading="lazy" decoding="async" alt="使用教程大图" onerror="this.onerror=null; this.src='images/wifi1.jpg';">
+        </div>
+    </div>
+
+    <!-- 📝 卡片问号弹出的文字教程弹窗（支持 Markdown） -->
+    <div class="auto-modal" id="cardHelpModal" role="dialog" aria-modal="true" aria-label="使用说明">
+        <div class="auto-modal-content card-help-content">
+            <button type="button" class="auto-modal-close" onclick="closeCardHelp()" title="关闭说明" aria-label="关闭说明">×</button>
+            <div class="help-content modal-text-body" id="modalTextBody"></div>
+        </div>
+    </div>
+
+    <div class="feedback-modal" id="feedbackModal" role="dialog" aria-modal="true" aria-labelledby="feedbackTitle">
+        <div class="feedback-modal-content">
+            <button type="button" class="wifi-modal-close" onclick="closeFeedbackModal()" aria-label="关闭弹窗">×</button>
+            <h3 id="feedbackTitle">💡 建议与问题反馈箱</h3>
+            <div class="form-group"><input type="text" id="fbName" placeholder="怎么称呼您 / 哪一运营组 (必填)"></div>
+            <div class="form-group"><input type="text" id="fbContact" placeholder="联系方式 微信/TG/钉钉号/手机号 (选填)"></div>
+            <div class="form-group"><textarea id="fbContent" rows="4" placeholder="请详细阐述您在使用工具时遇到的 Bug、错位、或者需要迭代的新功能..."></textarea></div>
+            <button type="button" class="btn-primary btn-block" onclick="submitFeedback()">加密提交至维护后台</button>
+        </div>
+    </div>
+
+    <!-- ⌨️ 后台快捷键说明弹窗 -->
+    <div class="auto-modal" id="cmsShortcutModal" role="dialog" aria-modal="true" aria-labelledby="cmsShortcutTitle">
+        <div class="auto-modal-content cms-shortcut-modal-content">
+            <button type="button" class="auto-modal-close" onclick="closeShortcutModal()" title="关闭说明" aria-label="关闭说明">×</button>
+            <h3 id="cmsShortcutTitle" class="cms-shortcut-title">⌨️ 后台键盘快捷键说明</h3>
+            <div class="cms-shortcut-list">
+                <div class="cms-shortcut-row"><span>跳转到「1. 前置代理」分区</span><span class="cms-kbd-group"><kbd>Ctrl/Cmd</kbd> + <kbd>Alt</kbd> + <kbd>1</kbd></span></div>
+                <div class="cms-shortcut-row"><span>跳转到「2. 公司WiFi」分区</span><span class="cms-kbd-group"><kbd>Ctrl/Cmd</kbd> + <kbd>Alt</kbd> + <kbd>2</kbd></span></div>
+                <div class="cms-shortcut-row"><span>跳转到「3. 基础网络」分区</span><span class="cms-kbd-group"><kbd>Ctrl/Cmd</kbd> + <kbd>Alt</kbd> + <kbd>3</kbd></span></div>
+                <div class="cms-shortcut-row"><span>跳转到「4. 音乐」分区</span><span class="cms-kbd-group"><kbd>Ctrl/Cmd</kbd> + <kbd>Alt</kbd> + <kbd>4</kbd></span></div>
+                <div class="cms-shortcut-row"><span>跳转到「5. 背景」分区</span><span class="cms-kbd-group"><kbd>Ctrl/Cmd</kbd> + <kbd>Alt</kbd> + <kbd>5</kbd></span></div>
+                <div class="cms-shortcut-row"><span>跳转到「6. 教程」分区</span><span class="cms-kbd-group"><kbd>Ctrl/Cmd</kbd> + <kbd>Alt</kbd> + <kbd>6</kbd></span></div>
+                <div class="cms-shortcut-row"><span>跳转到「7. 网络测试」分区</span><span class="cms-kbd-group"><kbd>Ctrl/Cmd</kbd> + <kbd>Alt</kbd> + <kbd>7</kbd></span></div>
+                <div class="cms-shortcut-row"><span>保存并下发后台内容</span><span class="cms-kbd-group"><kbd>Ctrl/Cmd</kbd> + <kbd>Alt</kbd> + <kbd>S</kbd></span></div>
+                <div class="cms-shortcut-row"><span>弹出 / 关闭快捷键说明面板</span><span class="cms-kbd-group"><kbd>?</kbd> / <kbd>Esc</kbd></span></div>
+            </div>
+        </div>
+    </div>
+
+    <div class="inbox-modal" id="inboxQrModal" onclick="if(event.target===this)closeInboxQr()">
+        <div class="inbox-modal-card">
+            <h3>📱 扫码传内容</h3>
+            <p class="inbox-tip">手机扫码打开上传页，把文字 / 图片发送到本页右下角收件箱</p>
+            <div class="inbox-qr" id="inboxQrBox"></div>
+            <button type="button" class="inbox-close-btn" onclick="closeInboxQr()">关闭</button>
+        </div>
+    </div>
+    <div class="inbox-modal" id="inboxImgPreviewModal" onclick="if(event.target===this)closeInboxImgModal()">
+        <div class="inbox-modal-card inbox-img-modal-card">
+            <img id="inboxImgPreviewTarget" src="" alt="大图预览" referrerpolicy="no-referrer">
+            <div style="display:flex;justify-content:center;gap:10px;margin-top:12px;">
+                <a id="inboxImgOriginLink" href="#" target="_blank" rel="noopener noreferrer" class="inbox-close-btn" style="margin-top:0;text-decoration:none;background:#1f6feb;">查看原图</a>
+                <button type="button" class="inbox-close-btn" style="margin-top:0;" onclick="closeInboxImgModal()">关闭</button>
+            </div>
+        </div>
+    </div>
+    <div class="inbox-widget" id="inboxWidget">
+        <div class="inbox-panel" id="inboxPanel" style="display:none">
+            <div class="inbox-panel-head">
+                <span>📨 扫码收件箱</span>
+                <div style="display:flex;align-items:center;gap:8px;">
+                    <button type="button" class="inbox-qr-mini-btn" onclick="openInboxQr()" title="弹出手机扫码二维码">📱 手机扫码</button>
+                    <button type="button" onclick="toggleInbox()" title="关闭">✕</button>
+                </div>
+            </div>
+            <div class="inbox-composer">
+                <textarea id="inboxDirectText" class="inbox-composer-input" rows="2" placeholder="输入文字内容，可同时附上或直接粘贴图片一起发送…"></textarea>
+                <div id="inboxDirectPreviewWrap" class="inbox-attach-preview" style="display:none">
+                    <img id="inboxDirectPreviewImg" src="" alt="预览">
+                    <span id="inboxDirectFileName" class="inbox-composer-filename"></span>
+                    <button type="button" class="inbox-attach-clear" onclick="clearInboxDirectFile()" title="移除图片">✕</button>
+                </div>
+                <div class="inbox-composer-bar">
+                    <label class="inbox-composer-file" title="添加图片附件">📎 添加图片<input type="file" id="inboxDirectFile" accept="image/*" style="display:none" onchange="onInboxDirectFileChange(this)"></label>
+                    <span id="inboxDirectStatus" class="inbox-composer-status"></span>
+                    <button type="button" class="inbox-composer-send" id="inboxDirectSendBtn" onclick="submitInboxDirect()">发送</button>
+                </div>
+            </div>
+            <div class="inbox-list" id="inboxList"></div>
+            <div class="inbox-subtle-foot"><a href="https://drop.lol" target="_blank" rel="noopener noreferrer" class="inbox-secret-link">drop.lol</a></div>
+        </div>
+    </div>
+
+    <!-- 右下角一体式悬浮毛玻璃 Dock -->
+    <div class="contact-float">
+        <button type="button" class="contact-item bg-sound-btn" id="bgVideoMuteBtn" onclick="toggleBgVideoSound()" title="当前静音（点击开启背景视频声音）" aria-label="切换背景视频声音">🔇</button>
+        <button type="button" class="contact-item bg-sound-btn" id="inboxFab" onclick="toggleInbox()" title="打开扫码收件箱（发文字/发图片/手机扫码）" aria-label="打开扫码收件箱">📨<span class="inbox-badge" id="inboxBadge" style="display:none">0</span></button>
+        <div class="contact-item" title="钉钉">
+            <img src="images/qiwei_icon.png" width="22" height="22" loading="lazy" decoding="async" alt="钉钉" onerror="imgFallback(this)">
+            <span class="emoji-fallback">🏢</span>
+            <div class="qr-popup"><img src="images/wx_qr.jpg" width="140" height="140" loading="lazy" decoding="async" alt="钉钉二维码"></div>
+        </div>
+        <div class="contact-item" title="个人微信">
+            <img src="images/wechat_icon.png" width="22" height="22" loading="lazy" decoding="async" alt="微信" onerror="imgFallback(this)">
+            <span class="emoji-fallback">💬</span>
+            <div class="qr-popup"><img src="images/personal_wx.jpg" width="140" height="140" loading="lazy" decoding="async" alt="微信二维码"></div>
+        </div>
+        <a href="https://t.me/Sorenskys" target="_blank" rel="noopener noreferrer" class="contact-item contact-link" title="Telegram">
+            <img src="images/tg_icon.png" width="22" height="22" loading="lazy" decoding="async" alt="Telegram" onerror="imgFallback(this)">
+            <span class="emoji-fallback">✈️</span>
+        </a>
+    </div>
+
+    <script src="js/api-config.js?v=20261209" defer></script>
+    <script src="js/markdown.js?v=20261209" defer></script>
+    <script src="js/content.js?v=20261209" defer></script>
+    <script src="guide.js?v=20261209" defer></script>
+    <script src="js/canvas-engine.js?v=20261209" defer></script>
+    <script src="js/main.js?v=20261209" defer></script>
+    <script src="js/admin-cms.js?v=20261209" defer></script>
+    <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js" defer></script>
+    <script src="js/inbox.js?v=20261209" defer></script>
+</body>
+</html>
