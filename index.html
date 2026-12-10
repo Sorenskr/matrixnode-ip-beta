@@ -6,6 +6,7 @@
     <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
     <meta http-equiv="Pragma" content="no-cache">
     <meta http-equiv="Expires" content="0">
+    <!-- 已停用独立 ?inboxpage=1 传输页模式，保留原逻辑注释以便随时恢复
     <script>
         if (/[?&]inboxpage=1\b/.test(location.search)) {
             window.__IS_INBOX_MOBILE_PAGE__ = true;
@@ -14,6 +15,7 @@
             if (vp) vp.setAttribute('content', 'width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover');
         }
     </script>
+    -->
     <meta name="description" content="MatrixNode IP 二维码生成：支持 Egern (iOS) 与 v2rayNG (Android) 的节点分发、台账打表与逆向提取，全程本地解析。">
     <meta name="color-scheme" content="light dark">
     <meta name="theme-color" content="#8ec5fc" media="(prefers-color-scheme: light)">
@@ -573,7 +575,7 @@
             </div>
         </div>
     </div>
-    <div class="inbox-widget" id="inboxWidget">
+    <div class="inbox-widget" id="inboxWidget" style="display:none !important;" aria-hidden="true">
         <div class="inbox-panel" id="inboxPanel" style="display:none">
             <div class="inbox-panel-head">
                 <span>📨 扫码收件箱</span>
@@ -603,8 +605,8 @@
     <!-- 右下角一体式悬浮毛玻璃 Dock -->
     <div class="contact-float">
         <button type="button" class="contact-item bg-sound-btn" id="bgVideoMuteBtn" onclick="toggleBgVideoSound()" title="当前静音（点击开启背景视频声音）" aria-label="切换背景视频声音">🔇</button>
-        <button type="button" class="contact-item bg-sound-btn" id="inboxFab" onclick="toggleInbox()" title="打开扫码收件箱（发文字/发图片/手机扫码）" aria-label="打开扫码收件箱">📨<span class="inbox-badge" id="inboxBadge" style="display:none">0</span></button>
-        <div class="contact-item" title="钉钉">
+        <button type="button" class="contact-item bg-sound-btn" id="inboxFab" onclick="toggleInbox()" title="打开扫码收件箱（发文字/发图片/手机扫码）" aria-label="打开扫码收件箱" style="display:none !important;" aria-hidden="true">📨<span class="inbox-badge" id="inboxBadge" style="display:none">0</span></button>
+        <div class="contact-item" title="钉钉" style="display:none !important;" aria-hidden="true">
             <img src="images/qiwei_icon.png" width="22" height="22" loading="lazy" decoding="async" alt="钉钉" onerror="imgFallback(this)">
             <span class="emoji-fallback">🏢</span>
             <div class="qr-popup"><img src="images/wx_qr.jpg" width="140" height="140" loading="lazy" decoding="async" alt="钉钉二维码"></div>
@@ -628,6 +630,6 @@
     <script src="js/main.js?v=20261209" defer></script>
     <script src="js/admin-cms.js?v=20261209" defer></script>
     <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js" defer></script>
-    <script src="js/inbox.js?v=20261209" defer></script>
+    <script src="js/inbox.js?v=20261210" defer></script>
 </body>
 </html>

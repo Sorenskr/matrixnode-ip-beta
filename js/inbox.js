@@ -214,8 +214,9 @@
     return base + 'inbox.html';
   }
 
-  /** 兼容旧版带 ?inboxpage=1 的二维码链接，自动渲染移动端上传页 */
+  /** 兼容旧版带 ?inboxpage=1 的二维码链接，当前已隐藏文件传输页面 */
   function checkAndRenderStandaloneMobilePage() {
+    return false; // 隐藏文件传输单页入口，保留下方代码以便后续随时恢复
     let params;
     try { params = new URLSearchParams(location.search); } catch (e) { return false; }
     if (params.get('inboxpage') !== '1') return false;
