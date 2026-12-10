@@ -128,7 +128,7 @@ window.MATRIXNODE_API_URL = "https://script.google.com/macros/s/你的部署ID/e
 │   └── 📄 canvas-engine.js    # 2.5D 背景与粒子特效引擎
 ├── 📁 music                   # 本地默认音乐（后台可远程覆盖歌单）
 └── 📁 images                  # 视觉资源与图标库
-    ├── logo.png               # 站点 Logo
+    ├── logo.svg               # 站点 Logo
     ├── qiwei_icon.png         # 悬浮企微图标
     ├── wechat_icon.png        # 悬浮个人微信图标
     ├── tg_icon.png            # 悬浮 Telegram 图标

@@ -20,11 +20,11 @@
     <meta name="theme-color" content="#151a28" media="(prefers-color-scheme: dark)">
     <title>MatrixNode IP 二维码生成 · Beta</title>
 
-    <link rel="icon" href="images/logo.png" type="image/png">
-    <link rel="preload" as="image" href="images/logo.png" fetchpriority="high">
+    <link rel="icon" href="images/logo.svg?v=20261210" type="image/svg+xml">
+    <link rel="preload" as="image" href="images/logo.svg?v=20261210" fetchpriority="high">
     <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
     <link rel="dns-prefetch" href="https://cdn.jsdelivr.net">
-    <link rel="stylesheet" href="css/style.css?v=20261209">
+    <link rel="stylesheet" href="css/style.css?v=20261210b">
 
     <!-- 第三方依赖：defer 保证按序执行且不阻塞解析，integrity 防止 CDN 内容被篡改 -->
     <script src="https://cdn.jsdelivr.net/npm/qrcode@1.5.1/build/qrcode.min.js"
@@ -49,7 +49,7 @@
             <header class="header">
                 <div class="header-brand">
                     <button type="button" class="logo-box" onclick="triggerAdminCount()" title="系统标识（连点5次解锁后台）" aria-label="系统标识">
-                        <img src="images/logo.png" alt="Logo" class="main-logo" width="40" height="40" decoding="async" onerror="imgFallback(this)">
+                        <img src="images/logo.svg?v=20261210" alt="Logo" class="main-logo" width="40" height="40" decoding="async" onerror="imgFallback(this)">
                         <span class="emoji-fallback is-lg">🌐</span>
                     </button>
                     <div class="header-title">
@@ -70,7 +70,7 @@
                         <!-- 🎵 顶栏内嵌悬浮胶囊音乐控制台 -->
                         <div class="music-player-widget" id="musicPlayerWidget" role="group" aria-label="背景音乐控制台">
                             <audio id="bgAudio" preload="none" referrerpolicy="no-referrer"></audio>
-                            <img class="music-disc" id="musicDisc" src="images/logo.png" width="32" height="32" decoding="async"
+                            <img class="music-disc" id="musicDisc" src="images/logo.svg?v=20261210" width="32" height="32" decoding="async"
                                  role="button" tabindex="0" aria-label="播放或暂停背景音乐"
                                  onclick="toggleMusic()" title="点击播放/暂停背景音乐" alt="专辑封面">
                             <div class="music-content-wrap">
@@ -248,7 +248,7 @@
                             <button type="button" class="btn-primary" onclick="batchGenerate()">⚡ 生成并并发测绘</button>
                             <button type="button" class="btn-green" onclick="copyForExcel()">📋 点此复制 (Excel直贴对齐)</button>
                             <div class="link-group ml-15">
-                                <a href="https://docs.google.com/spreadsheets/d/1BXupatu7XlxcB6xC20U36yIjrnr2CiqDXRKJPJnrgcc/edit?gid=0#gid=0" target="_blank" rel="noopener noreferrer" class="text-link">获取团队业务资产表</a>
+                                <a href="https://petreltech.feishu.cn/wiki/MEC0wX6CyiJdtuk24KPc90aSnyf" target="_blank" rel="noopener noreferrer" class="text-link" title="打开飞书填写 IP 表"><img src="images/feishu_icon.png?v=20261210" alt="飞书" class="link-brand-icon" width="16" height="16" decoding="async"><span>填写 IP 表</span></a>
                             </div>
                         </div>
                     </div>
