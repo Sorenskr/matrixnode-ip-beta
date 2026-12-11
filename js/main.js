@@ -193,7 +193,7 @@ function parseProxyString(raw) {
 document.addEventListener('DOMContentLoaded', () => {
     if (window.__IS_INBOX_MOBILE_PAGE__) return;
     if (typeof window.resizeCanvas === 'function') window.resizeCanvas();
-    window.syncTabGlider = function () {
+    window.syncTabGlider = function (opts) {
         const nav = document.getElementById('tabsNav') || document.querySelector('.tabs-nav');
         const glider = document.getElementById('tabGlider');
         if (!nav || !glider) return;
@@ -202,12 +202,25 @@ document.addEventListener('DOMContentLoaded', () => {
             glider.style.opacity = '0';
             return;
         }
+        if (opts && opts.scrollIntoView && nav.scrollWidth > nav.clientWidth + 4) {
+            try {
+                activeBtn.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'nearest' });
+            } catch (e) {}
+        }
         glider.style.width = activeBtn.offsetWidth + 'px';
         glider.style.height = activeBtn.offsetHeight + 'px';
         glider.style.top = activeBtn.offsetTop + 'px';
         glider.style.transform = `translate3d(${activeBtn.offsetLeft}px, 0, 0)`;
         glider.style.opacity = '1';
     };
+
+    const tabsNavEl = document.getElementById('tabsNav');
+    if (tabsNavEl && typeof ResizeObserver === 'function') {
+        const navRo = new ResizeObserver(() => {
+            if (typeof window.syncTabGlider === 'function') window.syncTabGlider();
+        });
+        navRo.observe(tabsNavEl);
+    }
 
     window.addEventListener('resize', () => {
         if (typeof window.resizeCanvas === 'function') window.resizeCanvas();
@@ -305,7 +318,9 @@ document.addEventListener('DOMContentLoaded', () => {
                 targetSec.classList.add('active', dirCls);
             }
             document.getElementById('mainWrapper').scrollTop = 0; 
-            window.syncTabGlider();
+            window.syncTabGlider({ scrollIntoView: true });
+            requestAnimationFrame(() => window.syncTabGlider());
+            setTimeout(() => window.syncTabGlider(), 140);
             if(btn.dataset.tab === 'adminPanel') { 
                 injectAdminControls();
                 if(myTrafficChart) setTimeout(() => myTrafficChart.resize(), 100); 
@@ -486,10 +501,10 @@ window.copyRawTextWithToast = function (str, toastMsg) {
 };
 
 /**
- * 物理纸张「从左下角撕开揭走」翻页特效引擎（适用于卡片二维码框与海报弹窗二维码框）
+ * 物理纸张「从右下角翻向左上角」零闪屏翻页特效引擎（适用于二维码框与海报弹窗二维码框）
  */
-window.playPaperPeelOnBox = function (qrBoxEl, oldImgSrc) {
-    if (!qrBoxEl || !oldImgSrc) return;
+window.playPaperPeelOnBox = function (qrBoxEl, oldImgElOrSrc) {
+    if (!qrBoxEl || !oldImgElOrSrc) return;
     const prevOverlay = qrBoxEl.querySelector('.qr-peel-overlay');
     if (prevOverlay) prevOverlay.remove();
 
@@ -499,10 +514,16 @@ window.playPaperPeelOnBox = function (qrBoxEl, oldImgSrc) {
 
     const oldLayer = document.createElement('div');
     oldLayer.className = 'qr-peel-old';
-    const cloneImg = document.createElement('img');
-    cloneImg.src = oldImgSrc;
-    cloneImg.alt = '';
-    oldLayer.appendChild(cloneImg);
+    if (typeof oldImgElOrSrc === 'string') {
+        const cloneImg = document.createElement('img');
+        cloneImg.src = oldImgElOrSrc;
+        cloneImg.alt = '';
+        cloneImg.decoding = 'sync';
+        oldLayer.appendChild(cloneImg);
+    } else if (oldImgElOrSrc instanceof Element) {
+        // 直接复用已在屏幕上完成光栅化的旧 <img> 节点，避免新建节点重解码引发闪屏
+        oldLayer.appendChild(oldImgElOrSrc);
+    }
 
     const flapLayer = document.createElement('div');
     flapLayer.className = 'qr-peel-flap';
@@ -513,16 +534,18 @@ window.playPaperPeelOnBox = function (qrBoxEl, oldImgSrc) {
 
     setTimeout(() => {
         if (overlay.parentNode) overlay.remove();
-    }, 720);
+    }, 680);
 };
 
 /**
- * 整张前置代理卡片纸面「从左下角撕开掀起」联动特效（露出底下的淡蓝色/白色新卡面）
+ * 整张前置代理卡片底纸「从右下角卷向左上角」零闪屏联动特效
+ * （位于卡片背景层 z-index: 1、文字与二维码内容层 z-index: 6 之下，绝不遮白文字，也不打断 3D 悬停 transform）
  */
 window.playCardSheetPeel = function (cardEl, wasSrActive) {
     if (!cardEl) return;
     const prev = cardEl.querySelector('.card-sheet-peel-overlay');
     if (prev) prev.remove();
+    if (cardEl._sheetPeelTimer) clearTimeout(cardEl._sheetPeelTimer);
 
     const overlay = document.createElement('div');
     overlay.className = 'card-sheet-peel-overlay';
@@ -538,14 +561,10 @@ window.playCardSheetPeel = function (cardEl, wasSrActive) {
     overlay.appendChild(flap);
     cardEl.appendChild(overlay);
 
-    cardEl.classList.remove('is-peel-settling');
-    void cardEl.offsetWidth;
-    cardEl.classList.add('is-peel-settling');
-
-    setTimeout(() => {
+    cardEl._sheetPeelTimer = setTimeout(() => {
         if (overlay.parentNode) overlay.remove();
-        cardEl.classList.remove('is-peel-settling');
-    }, 720);
+        cardEl._sheetPeelTimer = null;
+    }, 680);
 };
 
 window.downloadModalQrImage = function () {
@@ -701,7 +720,14 @@ window.closeCardHelp = function () {
     if (modal) modal.style.display = 'none';
 };
 
-function copyToClipboard(elementId) { const el = document.getElementById(elementId); if (!el || el.innerText.includes('等待')) return showToast('无有效数据可复制'); navigator.clipboard.writeText(el.innerText).then(() => { showToast('✅ 复制成功'); }); }
+function copyToClipboard(elementId) {
+    const el = document.getElementById(elementId);
+    const rawText = el ? String(el.innerText || '').trim() : '';
+    if (!rawText || rawText.includes('等待') || rawText.includes('点击上方生成按钮') || rawText.includes('暂无')) {
+        return showToast('⚠️ 请先生成或解析出有效链接后再复制');
+    }
+    window.copyRawTextWithToast(rawText, '✅ 复制成功');
+}
 function showToast(message, durationMs) {
     const toast = document.getElementById('toast');
     if (!toast) return;
@@ -722,45 +748,84 @@ function openModalWithImage(title, imgSrc, opts) {
     const options = opts || {};
     const titleEl = document.getElementById('modalTitle');
     const boxEl = document.getElementById('modalQrBox');
-    const prevImgEl = boxEl ? boxEl.querySelector('img') : null;
-    const prevSrc = (options.peelFromPrev && prevImgEl && prevImgEl.src) ? prevImgEl.src : '';
+    const prevImgEl = boxEl ? boxEl.querySelector(':scope > img') : null;
+    const shouldPeel = Boolean(options.peelFromPrev && prevImgEl && prevImgEl.src);
 
-    if (titleEl) {
-        titleEl.innerHTML = '';
-        const nameDiv = document.createElement('div');
-        nameDiv.className = 'modal-main-name';
-        nameDiv.textContent = String(title || '');
-        titleEl.appendChild(nameDiv);
-        if (options.subtitle) {
-            const subDiv = document.createElement('div');
-            subDiv.className = 'modal-sub-pwd';
-            subDiv.textContent = options.subtitle;
-            titleEl.appendChild(subDiv);
-        }
-    }
-    renderModalPosterMeta(options);
-
-    if (boxEl) {
-        boxEl.innerHTML = '';
-        const rawStr = String(imgSrc || '').trim();
-        const cleanSrc = (!rawStr.startsWith('data:image/') && typeof window.normalizeCloudImageUrl === 'function')
-            ? window.normalizeCloudImageUrl(rawStr)
-            : rawStr;
-        if (!cleanSrc) {
-            boxEl.innerHTML = '<div style="padding:40px; color:#999;">暂无二维码图片</div>';
-        } else {
-            const cache = window.__uploadedImagePreviewCache || {};
-            const img = document.createElement('img');
-            img.alt = String(title || '');
-            img.setAttribute('data-origin-src', cleanSrc);
-            img.onerror = function () { window.imgFallback(this); };
-            img.src = cache[cleanSrc] || cleanSrc;
-            boxEl.appendChild(img);
-            if (prevSrc && typeof window.playPaperPeelOnBox === 'function') {
-                window.playPaperPeelOnBox(boxEl, prevSrc);
+    const applyHeaderAndMeta = () => {
+        if (titleEl) {
+            titleEl.innerHTML = '';
+            const nameDiv = document.createElement('div');
+            nameDiv.className = 'modal-main-name';
+            nameDiv.textContent = String(title || '');
+            titleEl.appendChild(nameDiv);
+            if (options.subtitle) {
+                const subDiv = document.createElement('div');
+                subDiv.className = 'modal-sub-pwd';
+                subDiv.textContent = options.subtitle;
+                titleEl.appendChild(subDiv);
             }
         }
+        renderModalPosterMeta(options);
+    };
+
+    if (!boxEl) {
+        applyHeaderAndMeta();
+        showWifiModalAnimated(modal);
+        return;
     }
+
+    const rawStr = String(imgSrc || '').trim();
+    const cleanSrc = (!rawStr.startsWith('data:image/') && typeof window.normalizeCloudImageUrl === 'function')
+        ? window.normalizeCloudImageUrl(rawStr)
+        : rawStr;
+
+    if (!cleanSrc) {
+        applyHeaderAndMeta();
+        boxEl.innerHTML = '<div style="padding:40px; color:#999;">暂无二维码图片</div>';
+        showWifiModalAnimated(modal);
+        return;
+    }
+
+    const cache = window.__uploadedImagePreviewCache || {};
+    const img = document.createElement('img');
+    img.alt = String(title || '');
+    img.setAttribute('data-origin-src', cleanSrc);
+    img.onerror = function () { window.imgFallback(this); };
+    img.src = cache[cleanSrc] || cleanSrc;
+
+    if (shouldPeel) {
+        // 零闪屏翻页：先在内存中解码新二维码，就绪后再将新图垫入底层、旧图原地转为顶层从右下角翻向左上角
+        let committed = false;
+        const commitModalPeel = () => {
+            if (committed) return;
+            committed = true;
+            applyHeaderAndMeta();
+            boxEl.insertBefore(img, prevImgEl);
+            if (typeof window.playPaperPeelOnBox === 'function') {
+                window.playPaperPeelOnBox(boxEl, prevImgEl);
+            } else if (prevImgEl.parentNode) {
+                prevImgEl.remove();
+            }
+        };
+        if (typeof img.decode === 'function') {
+            const fallbackTimer = setTimeout(commitModalPeel, 120);
+            img.decode().then(() => {
+                clearTimeout(fallbackTimer);
+                commitModalPeel();
+            }).catch(() => {
+                clearTimeout(fallbackTimer);
+                commitModalPeel();
+            });
+        } else {
+            commitModalPeel();
+        }
+        showWifiModalAnimated(modal);
+        return;
+    }
+
+    applyHeaderAndMeta();
+    boxEl.innerHTML = '';
+    boxEl.appendChild(img);
     showWifiModalAnimated(modal);
 }
 function closeWifiModal() {
@@ -1114,6 +1179,21 @@ document.addEventListener('keydown', (e) => {
 
 function initMusicPlayer() {
     audioEl = document.getElementById('bgAudio'); if(!audioEl) return;
+    const widgetEl = document.getElementById('musicPlayerWidget');
+    if (widgetEl && !widgetEl.dataset.touchBound) {
+        widgetEl.dataset.touchBound = '1';
+        widgetEl.addEventListener('click', (ev) => {
+            if ((window.matchMedia && window.matchMedia('(hover: none)').matches) || window.innerWidth <= 768) {
+                widgetEl.classList.add('is-touch-open');
+                ev.stopPropagation();
+            }
+        });
+        document.addEventListener('click', (ev) => {
+            if (!widgetEl.classList.contains('is-touch-open')) return;
+            if (ev.target instanceof Element && ev.target.closest('#musicPlayerWidget')) return;
+            widgetEl.classList.remove('is-touch-open');
+        });
+    }
     audioEl.addEventListener('timeupdate', updateProgress);
     audioEl.addEventListener('ended', nextTrack); 
     audioEl.addEventListener('loadedmetadata', () => {
@@ -1479,7 +1559,7 @@ function quickGenerateEgern() {
     }
     
     const singleLink = document.getElementById('singleLink');
-    if(singleLink) { singleLink.value = parsed.standardUrl; generateIPInfo(); }
+    if(singleLink) { singleLink.value = parsed.standardUrl; generateIPInfo(true); }
 }
 
 function quickGenerateV2ray() {
@@ -1517,81 +1597,178 @@ function quickGenerateV2ray() {
     }
 
     const singleLink = document.getElementById('singleLink');
-    if(singleLink) { singleLink.value = parsed.standardUrl; generateIPInfo(); }
+    if(singleLink) { singleLink.value = parsed.standardUrl; generateIPInfo(true); }
 }
 
-// 纯中文翻译与智能去重字典
+// 纯中文翻译与智能去重字典（结合浏览器原生 Intl.DisplayNames 覆盖全球国家/地区 + 美国全境 50 州 + 常见海外城市）
+const zhRegionDisplayNames = (typeof Intl !== 'undefined' && typeof Intl.DisplayNames === 'function')
+    ? new Intl.DisplayNames(['zh-CN'], { type: 'region' })
+    : null;
+
 const geoTranslationDict = {
-    'United States': '美国', 'Taiwan': '台湾', 'China': '中国', 'Hong Kong': '香港',
-    'Japan': '日本', 'Singapore': '新加坡', 'United Kingdom': '英国',
-    'South Korea': '韩国', 'Germany': '德国', 'Australia': '澳大利亚',
-    'Canada': '加拿大', 'France': '法国', 'Taipei': '台北', 'Taipei City': '台北市',
-    'Texas': '德克萨斯州', 'California': '加利福尼亚州', 'New York': '纽约州',
-    'Florida': '佛罗里达州', 'Washington': '华盛顿州', 'Illinois': '伊利诺伊州',
-    'New Jersey': '新泽西州', 'Virginia': '弗吉尼亚州', 'Ohio': '俄亥俄州',
-    'Pennsylvania': '宾夕法尼亚州', 'Massachusetts': '马萨诸塞州',
-    'District of Columbia': '华盛顿特区', 'England': '英格兰'
+    'United States': '美国', 'United States of America': '美国', 'USA': '美国',
+    'Taiwan': '台湾', 'China': '中国', 'Hong Kong': '香港', 'Macao': '澳门', 'Macau': '澳门',
+    'Japan': '日本', 'Singapore': '新加坡', 'United Kingdom': '英国', 'UK': '英国',
+    'South Korea': '韩国', 'Republic of Korea': '韩国', 'Korea': '韩国',
+    'Germany': '德国', 'Australia': '澳大利亚', 'Canada': '加拿大', 'France': '法国',
+    'Malaysia': '马来西亚', 'Thailand': '泰国', 'Vietnam': '越南', 'Indonesia': '印度尼西亚',
+    'Philippines': '菲律宾', 'India': '印度', 'Russia': '俄罗斯', 'Brazil': '巴西',
+    'Mexico': '墨西哥', 'Netherlands': '荷兰', 'Italy': '意大利', 'Spain': '西班牙',
+    'Switzerland': '瑞士', 'Sweden': '瑞典', 'Turkey': '土耳其', 'United Arab Emirates': '阿联酋',
+    // 美国 50 州 + 华盛顿特区
+    'Alabama': '亚拉巴马州', 'Alaska': '阿拉斯加州', 'Arizona': '亚利桑那州', 'Arkansas': '阿肯色州',
+    'California': '加利福尼亚州', 'Colorado': '科罗拉多州', 'Connecticut': '康涅狄格州', 'Delaware': '特拉华州',
+    'District of Columbia': '华盛顿特区', 'Florida': '佛罗里达州', 'Georgia': '佐治亚州', 'Hawaii': '夏威夷州',
+    'Idaho': '爱达荷州', 'Illinois': '伊利诺伊州', 'Indiana': '印第安纳州', 'Iowa': '艾奥瓦州',
+    'Kansas': '堪萨斯州', 'Kentucky': '肯塔基州', 'Louisiana': '路易斯安那州', 'Maine': '缅因州',
+    'Maryland': '马里兰州', 'Massachusetts': '马萨诸塞州', 'Michigan': '密歇根州', 'Minnesota': '明尼苏达州',
+    'Mississippi': '密西西比州', 'Missouri': '密苏里州', 'Montana': '蒙大拿州', 'Nebraska': '内布拉斯加州',
+    'Nevada': '内华达州', 'New Hampshire': '新罕布什尔州', 'New Jersey': '新泽西州', 'New Mexico': '新墨西哥州',
+    'New York': '纽约州', 'North Carolina': '北卡罗来纳州', 'North Dakota': '北达科他州', 'Ohio': '俄亥俄州',
+    'Oklahoma': '俄克拉荷马州', 'Oregon': '俄勒冈州', 'Pennsylvania': '宾夕法尼亚州', 'Rhode Island': '罗得岛州',
+    'South Carolina': '南卡罗来纳州', 'South Dakota': '南达科他州', 'Tennessee': '田纳西州', 'Texas': '德克萨斯州',
+    'Utah': '犹他州', 'Vermont': '佛蒙特州', 'Virginia': '弗吉尼亚州', 'Washington': '华盛顿州',
+    'West Virginia': '西弗吉尼亚州', 'Wisconsin': '威斯康星州', 'Wyoming': '怀俄明州',
+    // 海外常见州/省/都府县与核心节点城市
+    'England': '英格兰', 'Scotland': '苏格兰', 'Ontario': '安大略省', 'British Columbia': '不列颠哥伦比亚省',
+    'Quebec': '魁北克省', 'New South Wales': '新南威尔士州', 'Victoria': '维多利亚州', 'Hesse': '黑森州',
+    'Tokyo': '东京', 'Osaka': '大阪', 'Seoul': '首尔', 'Busan': '釜山', 'Taipei': '台北', 'Taipei City': '台北市',
+    'New Taipei': '新北市', 'Taichung': '台中', 'Kaohsiung': '高雄', 'Kuala Lumpur': '吉隆坡', 'Bangkok': '曼谷',
+    'Ho Chi Minh City': '胡志明市', 'Hanoi': '河内', 'Jakarta': '雅加达', 'Manila': '马尼拉',
+    'Los Angeles': '洛杉矶', 'San Jose': '圣何塞', 'San Francisco': '旧金山', 'Seattle': '西雅图',
+    'Dallas': '达拉斯', 'Chicago': '芝加哥', 'Miami': '迈阿密', 'New York City': '纽约市',
+    'Ashburn': '阿什本', 'Phoenix': '菲尼克斯', 'Atlanta': '亚特兰大', 'Denver': '丹佛',
+    'Boston': '波士顿', 'Portland': '波特兰', 'Las Vegas': '拉斯维加斯', 'Buffalo': '布法罗',
+    'London': '伦敦', 'Frankfurt': '法兰克福', 'Frankfurt am Main': '法兰克福', 'Amsterdam': '阿姆斯特丹',
+    'Paris': '巴黎', 'Sydney': '悉尼', 'Melbourne': '墨尔本', 'Toronto': '多伦多', 'Vancouver': '温哥华'
 };
 
+function translateGeoTerm(term, isoCountryCode) {
+    const raw = String(term || '').trim();
+    if (isoCountryCode && /^[A-Z]{2}$/i.test(isoCountryCode)) {
+        const code = isoCountryCode.toUpperCase();
+        if (code === 'TW') return '台湾';
+        if (code === 'HK') return '香港';
+        if (code === 'MO') return '澳门';
+        if (zhRegionDisplayNames) {
+            try {
+                const zhName = zhRegionDisplayNames.of(code);
+                if (zhName && zhName !== code) return zhName.replace(/^中国/, '') || zhName;
+            } catch (e) {}
+        }
+    }
+    if (!raw) return '';
+    return geoTranslationDict[raw] || raw;
+}
+
+const geoDetailMemoryCache = new Map();
+
+async function fetchJsonWithTimeout(url, timeoutMs) {
+    const ctrl = typeof AbortController === 'function' ? new AbortController() : null;
+    const timer = ctrl ? setTimeout(() => ctrl.abort(), timeoutMs || 4500) : null;
+    try {
+        const res = await fetch(url, ctrl ? { signal: ctrl.signal } : undefined);
+        if (!res.ok) return null;
+        return await res.json();
+    } catch (e) {
+        return null;
+    } finally {
+        if (timer) clearTimeout(timer);
+    }
+}
+
 async function fetchGeoDetail(ip) {
-    const processGeo = (country, region, city, lat, lon, timezone, zip) => {
-        let c = country || ''; let r = region || '';
-        
-        if (geoTranslationDict[c]) c = geoTranslationDict[c];
-        if (geoTranslationDict[r]) r = geoTranslationDict[r];
+    const cleanIp = String(ip || '').trim();
+    if (!cleanIp) {
+        return { success: false, country: '', region: '', city: '', lat: '', lon: '', timezone: '', org: '' };
+    }
+    if (geoDetailMemoryCache.has(cleanIp)) {
+        return geoDetailMemoryCache.get(cleanIp);
+    }
+
+    const processGeo = (country, countryCode, region, city, lat, lon, timezone, org) => {
+        let c = translateGeoTerm(country, countryCode);
+        let r = translateGeoTerm(region);
+        let ct = translateGeoTerm(city);
 
         if (c && r && (c === r || c.includes(r) || r.includes(c))) { r = ''; }
 
-        return { success: true, country: c, region: r, city: city||'', lat: lat||'', lon: lon||'', timezone: timezone||'未知', zip: zip || '未知' };
+        return {
+            success: true,
+            country: c,
+            region: r,
+            city: ct || '—',
+            lat: lat || '—',
+            lon: lon || '—',
+            timezone: timezone || '—',
+            org: org || '—'
+        };
     };
 
-    try {
-        const proxyUrl = `https://api.allorigins.win/get?url=${encodeURIComponent(`http://ip-api.com/json/${ip}?lang=zh-CN`)}`;
-        const res1 = await fetch(proxyUrl);
-        if (res1.ok) {
-            const proxyData = await res1.json(); const data = JSON.parse(proxyData.contents);
-            if (data.status === 'success') { return processGeo(data.country, data.regionName, data.city, data.lat, data.lon, data.timezone, data.zip); }
-        }
-    } catch(e) {}
+    // 主通道：GeoJS HTTPS 接口（原生 Access-Control-Allow-Origin: *，零 CORS 报错，含完整省州/城市/经纬度/时区/ASN）
+    const d1 = await fetchJsonWithTimeout(`https://get.geojs.io/v1/ip/geo/${encodeURIComponent(cleanIp)}.json`, 4500);
+    if (d1 && (d1.country || d1.country_code)) {
+        const orgText = d1.organization_name
+            ? (d1.asn ? `${d1.organization_name} (AS${d1.asn})` : d1.organization_name)
+            : (d1.organization || '');
+        const out = processGeo(d1.country, d1.country_code, d1.region, d1.city, d1.latitude, d1.longitude, d1.timezone, orgText);
+        geoDetailMemoryCache.set(cleanIp, out);
+        return out;
+    }
 
-    try {
-        const res2 = await fetch(`https://ipapi.co/${ip}/json/`);
-        if (res2.ok) {
-            const data = await res2.json();
-            if (!data.error) { return processGeo(data.country_name, data.region, data.city, data.latitude, data.longitude, data.timezone, data.postal); }
-        }
-    } catch(e) {}
+    // 备用通道：Country.is HTTPS 接口（原生 Access-Control-Allow-Origin: *）
+    const d2 = await fetchJsonWithTimeout(`https://api.country.is/${encodeURIComponent(cleanIp)}`, 4000);
+    if (d2 && d2.country) {
+        const out = processGeo('', d2.country, '', '', '', '', '', '');
+        geoDetailMemoryCache.set(cleanIp, out);
+        return out;
+    }
 
-    try {
-        const res3 = await fetch(`https://freeipapi.com/api/json/${ip}`);
-        if (res3.ok) {
-            const data = await res3.json();
-            if (data.countryName && data.countryName !== '-') { return processGeo(data.countryName, data.regionName, data.cityName, data.latitude, data.longitude, data.timeZone, data.zipCode); }
-        }
-    } catch(e) {}
-    
-    return { success: false, country:'', region:'', city:'', lat:'', lon:'', timezone:'', zip:'' };
+    return { success: false, country: '', region: '', city: '', lat: '', lon: '', timezone: '', org: '' };
 }
 
 let excelDataArray = []; let excelDataStr = "";
+let latestBatchGenSeq = 0;
+
+function escapeHtmlSafe(str) {
+    return String(str === undefined || str === null ? '' : str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+}
 
 async function batchGenerate() {
     const phoneInput = document.getElementById('batchPhoneInput').value.trim(); 
     const nameInput = document.getElementById('batchNameInput').value.trim(); 
-    const rawText = document.getElementById('batchInput').value.trim();
-    const lines = rawText.split('\n').filter(Boolean); 
+    const batchInputEl = document.getElementById('batchInput');
+    const rawText = batchInputEl ? batchInputEl.value.trim() : '';
+    const lines = rawText.split(/\r?\n/).map(s => s.trim()).filter(Boolean); 
     const tbody = document.querySelector('#batchTable tbody');
     
-    if(lines.length === 0) { tbody.innerHTML = '<tr><td colspan="5" style="text-align:center; padding:40px">资产缓冲池为空，请先粘贴底包数据</td></tr>'; return; }
+    if (lines.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="5" style="text-align:center; padding:40px">资产缓冲池为空，请先在上方输入框粘贴节点数据</td></tr>';
+        if (batchInputEl) batchInputEl.focus();
+        showToast('⚠️ 请先粘贴需要清洗测绘的节点数据');
+        return;
+    }
     tbody.innerHTML = '<tr><td colspan="5" style="text-align:center; padding:40px">中枢引擎同步并发清洗并校对物理位置中...</td></tr>';
     
-    let rowsData = []; 
+    let rowsData = [];
+    let ignoredCount = 0;
     lines.forEach((line) => { 
         let parsed = parseProxyString(line);
-        if(parsed) rowsData.push(parsed); 
+        if (parsed) rowsData.push(parsed);
+        else ignoredCount++;
     });
     
-    if (rowsData.length === 0) { tbody.innerHTML = '<tr><td colspan="5" style="text-align:center; padding:40px; color:#FF2D55;">灌入失败：数据受损或格式无法识别</td></tr>'; return; }
+    if (rowsData.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="5" style="text-align:center; padding:40px; color:#FF2D55;">灌入失败：未识别到有效节点（支持 IP:端口:账号:密码 或 socks:// 链接）</td></tr>';
+        showToast('❌ 未识别到有效节点，请检查格式（如 IP:端口:账号:密码）');
+        return;
+    }
+
+    const batchSeq = ++latestBatchGenSeq;
     
     try { 
         const usageLog = { dataType: 'PROXY_USAGE', site: SITE_ENV_TAG, time: window.getChinaTime(), operatorIp: window.operatorIp, operatorGeo: window.operatorGeo, action: `📋 报表清洗 (${rowsData.length}条)`, rawContent: `使用人: ${nameInput || '未填'}, 编号: ${phoneInput || '未填'} \n${rawText}` };
@@ -1599,47 +1776,70 @@ async function batchGenerate() {
     } catch(e) {}
 
     tbody.innerHTML = ''; excelDataArray = new Array(rowsData.length).fill("");
+    const safePhone = escapeHtmlSafe(phoneInput);
+    const safeName = escapeHtmlSafe(nameInput);
     
     for (let i = 0; i < rowsData.length; i++) {
         let row = rowsData[i]; const tr = document.createElement('tr');
-        tr.innerHTML = `<td>${phoneInput}</td><td>${nameInput}</td><td style="font-family:Consolas; font-weight:bold; color:#007AFF;">${row.ip}</td><td id="country_${i}"><span class="detecting-text">代理位置检测中...<span class="search-icon">🔎</span></span></td><td id="region_${i}"></td>`;
+        tr.innerHTML = `<td>${safePhone}</td><td>${safeName}</td><td style="font-family:Consolas; font-weight:bold; color:#007AFF;">${escapeHtmlSafe(row.ip)}</td><td id="country_${i}"><span class="detecting-text">代理位置检测中...<span class="search-icon">🔎</span></span></td><td id="region_${i}"></td>`;
         tbody.appendChild(tr); 
         excelDataArray[i] = `${phoneInput}\t${nameInput}\t${row.ip}\t\t\n`;
     }
-    excelDataStr = excelDataArray.join(""); showToast('✅ 格式清洗完成，地理位置后台排队测绘中...');
+    excelDataStr = excelDataArray.join("");
+    if (ignoredCount > 0) {
+        showToast(`✅ 已清洗 ${rowsData.length} 条有效节点（忽略 ${ignoredCount} 条无效文本），正在测绘归属地...`);
+    } else {
+        showToast(`✅ 已清洗 ${rowsData.length} 条节点，地理位置后台并发测绘中...`);
+    }
 
     (async () => {
         for (let i = 0; i < rowsData.length; i++) {
+            if (batchSeq !== latestBatchGenSeq) return;
             let row = rowsData[i]; 
-            let geo = await fetchGeoDetail(row.ip); 
+            let geo = await fetchGeoDetail(row.ip);
+            if (batchSeq !== latestBatchGenSeq) return;
             const countryTd = document.getElementById(`country_${i}`);
             const regionTd = document.getElementById(`region_${i}`);
             
             if (countryTd && regionTd) { 
                 if (geo.success) { 
-                    countryTd.innerHTML = `<span style="color:#34C759; font-weight:bold;">${geo.country}</span>`; 
-                    regionTd.innerHTML = `<span style="color:#34C759; font-weight:bold;">${geo.region}</span>`; 
+                    countryTd.innerHTML = `<span style="color:#34C759; font-weight:bold;">${escapeHtmlSafe(geo.country)}</span>`; 
+                    regionTd.innerHTML = `<span style="color:#34C759; font-weight:bold;">${escapeHtmlSafe(geo.region)}</span>`; 
                 } else { 
-                    countryTd.innerHTML = ``; regionTd.innerHTML = ``; 
+                    countryTd.innerHTML = `<span style="color:var(--text-muted);">未检出</span>`;
+                    regionTd.innerHTML = ``; 
                 } 
             }
             excelDataArray[i] = `${phoneInput}\t${nameInput}\t${row.ip}\t${geo.country}\t${geo.region}\n`;
             excelDataStr = excelDataArray.join(""); 
-            await new Promise(resolve => setTimeout(resolve, 300)); 
+            if (i < rowsData.length - 1) {
+                await new Promise(resolve => setTimeout(resolve, 180));
+            }
         }
     })();
 }
 
-function copyForExcel() { if (!excelDataStr) return showToast('⚠️ 缓冲池为空！'); navigator.clipboard.writeText(excelDataStr).then(() => { showToast('✅ 已提取，可直接粘贴 Excel'); }); }
+function copyForExcel() { if (!excelDataStr) return showToast('⚠️ 缓冲池为空，请先点击「⚡ 生成并并发测绘」！'); window.copyRawTextWithToast(excelDataStr, '✅ 已提取 5 列对齐数据，可直接粘贴至飞书/Excel'); }
 
 // ================== 7. 独立逆向链路提取 ==================
-function generateIPInfo() {
-    const link = document.getElementById('singleLink').value.trim(); if(!link) return;
+let latestProxyTestSeq = 0;
+
+function generateIPInfo(isAutoSync) {
+    const singleLinkEl = document.getElementById('singleLink');
+    const link = singleLinkEl ? singleLinkEl.value.trim() : '';
+    if (!link) {
+        if (!isAutoSync) {
+            if (singleLinkEl) singleLinkEl.focus();
+            showToast('⚠️ 请先粘贴需要还原的 Egern / Socks 链接或异常 IP 文本');
+        }
+        return;
+    }
     let proxyInfo = null;
     
     if (link.includes('egernapp.com') && link.includes('json=')) {
         try {
-            const data = JSON.parse(decodeURIComponent(link.split('json=')[1])); let s = data.socks5 || data.hysteria2;
+            const rawJsonParam = link.split('json=')[1].split('&')[0];
+            const data = JSON.parse(decodeURIComponent(rawJsonParam)); let s = data.socks5 || data.hysteria2;
             if(s) proxyInfo = { ip: s.server, port: s.port, user: s.username||'', pass: s.password||s.auth||'', standardUrl: `${s.server}:${s.port}:${s.username||''}:${s.password||s.auth||''}` };
         } catch(e) {}
     } else {
@@ -1650,18 +1850,27 @@ function generateIPInfo() {
         document.getElementById('singleIpResult').innerText = proxyInfo.standardUrl;
         
         waitForQRCode(() => { QRCode.toDataURL(proxyInfo.standardUrl, { width: 220, margin: 2 }, (err, url) => {
-            const box = document.getElementById('singleQr'); box.innerHTML = `<img src="${url}" style="width:100%;height:100%;border-radius:6px;">`; box.onclick = () => openModalWithImage('反查链路明文镜像', url);
+            const box = document.getElementById('singleQr');
+            box.innerHTML = `<img src="${url}" alt="反查链路明文二维码" style="width:100%;height:100%;object-fit:contain;border-radius:6px;"><span class="qr-hover-cta" aria-hidden="true">🔍 点击放大扫码</span>`;
+            box.onclick = () => openModalWithImage('反查链路明文镜像', url, {
+                badge: '🔍 逆向提取明文二维码',
+                copyText: proxyInfo.standardUrl,
+                copyLabel: '复制明文结果',
+                copyToast: '已复制明文节点信息'
+            });
         });});
         
         runAdvancedProxyTest(proxyInfo.ip, proxyInfo.standardUrl);
+        if (!isAutoSync) showToast('✅ 链路还原成功，正在校对 IP 物理归属地...');
     } else {
-        showToast('❌ 逆向解析失败，无法识别该数据');
+        showToast('❌ 逆向解析失败，无法识别该链接或节点格式');
     }
 }
 
 function copyIPInfo() { copyToClipboard('singleIpResult'); }
 
 function clearSingleInfo() {
+    latestProxyTestSeq++;
     const singleLink = document.getElementById('singleLink');
     if(singleLink) singleLink.value = '';
     
@@ -1669,7 +1878,10 @@ function clearSingleInfo() {
     if(singleIpResult) singleIpResult.innerText = '等待逆向解析...';
     
     const singleQr = document.getElementById('singleQr');
-    if(singleQr) singleQr.innerHTML = '<div class="qr-placeholder">解析成功后镜像显示</div>';
+    if(singleQr) {
+        singleQr.innerHTML = '<div class="qr-placeholder">解析成功后镜像显示</div>';
+        singleQr.onclick = null;
+    }
     
     const proxyTestResult = document.getElementById('proxyTestResult');
     if(proxyTestResult) {
@@ -1680,39 +1892,43 @@ function clearSingleInfo() {
 }
 
 async function runAdvancedProxyTest(ip, fullUrl) {
+    const reqSeq = ++latestProxyTestSeq;
     const resultBox = document.getElementById('proxyTestResult');
+    if (!resultBox) return;
     resultBox.style.display = 'block';
     resultBox.innerHTML = `<div style="text-align:center; padding: 25px;"><span class="detecting-text">IP 物理位置测绘中...<span class="search-icon" style="font-size:18px;">🔎</span></span></div>`;
     
     const geo = await fetchGeoDetail(ip);
+    // 若期间发起了更新的检测或点击了清空，丢弃过期的异步响应，防止竞态覆盖
+    if (reqSeq !== latestProxyTestSeq) return;
     let testStatus = '';
     
     if (geo.success) {
         testStatus = '定位解析成功';
         resultBox.innerHTML = `
             <div class="test-result-header">
-                <button class="test-btn-outline">IP 物理测绘</button>
-                <span class="copy-icon-btn" onclick="copyToClipboard('singleIpResult')" title="复制提取结果">📋</span>
+                <span class="test-btn-outline">📍 IP 物理测绘结果</span>
+                <button type="button" class="copy-btn-small" onclick="copyToClipboard('singleIpResult')" title="复制提取出的明文结果">📋 复制明文</button>
             </div>
             <div class="test-success-text">
-                <span class="label-grey">IP:</span> <strong style="font-size:15px; color:#34C759;">${ip}</strong><br>
-                <span class="label-grey">国家/地区:</span> ${geo.country}<br>
-                <span class="label-grey">州/省:</span> ${geo.region || '—'}<br>
-                <span class="label-grey">城市:</span> ${geo.city}<br>
-                <span class="label-grey">经度/纬度:</span> ${geo.lon}/${geo.lat}<br>
-                <span class="label-grey">时区:</span> ${geo.timezone}<br>
-                <span class="label-grey">邮编:</span> ${geo.zip}<br>
+                <span class="label-grey">目标 IP：</span> <strong style="font-size:15px; color:#34C759;">${escapeHtmlSafe(ip)}</strong><br>
+                <span class="label-grey">国家/地区：</span> ${escapeHtmlSafe(geo.country || '—')}<br>
+                <span class="label-grey">州 / 省：</span> ${escapeHtmlSafe(geo.region || '—')}<br>
+                <span class="label-grey">城市：</span> ${escapeHtmlSafe(geo.city || '—')}<br>
+                <span class="label-grey">经度 / 纬度：</span> ${escapeHtmlSafe(geo.lon)} / ${escapeHtmlSafe(geo.lat)}<br>
+                <span class="label-grey">时区：</span> ${escapeHtmlSafe(geo.timezone || '—')}<br>
+                <span class="label-grey">网络运营商：</span> ${escapeHtmlSafe(geo.org || '—')}<br>
             </div>
         `;
     } else {
         testStatus = '解析失败';
         resultBox.innerHTML = `
             <div class="test-result-header">
-                <button class="test-btn-outline">IP 物理测绘</button>
-                <span class="copy-icon-btn" onclick="copyToClipboard('singleIpResult')" title="复制提取结果">📋</span>
+                <span class="test-btn-outline">📍 IP 物理测绘结果</span>
+                <button type="button" class="copy-btn-small" onclick="copyToClipboard('singleIpResult')" title="复制提取出的明文结果">📋 复制明文</button>
             </div>
             <div class="test-fail-text">
-                IP 位置解析失败。由于浏览器底层沙盒限制，网页无法像客户端那样测试 SOCKS5 代理的真实连通性。
+                ⚠️ 暂未查询到该 IP 的公开地理归属信息（明文链路已正常提取，不影响客户端扫码连接）。
             </div>
         `;
     }
@@ -1921,11 +2137,13 @@ window.saveAdminConfig = function() {
 
 async function silentTrackAccess() {
     try {
-        const url = `https://api.allorigins.win/get?url=${encodeURIComponent(`http://ip-api.com/json/?lang=zh-CN`)}`;
-        const res = await fetch(url); let ip = "未知", geo = "未知";
-        if(res.ok) { 
-            const proxyData = await res.json(); const d = JSON.parse(proxyData.contents);
-            ip = d.query || "未知"; geo = `${d.country || ''} ${d.city || ''}`.trim(); 
+        let ip = "未知", geo = "未知";
+        const d = await fetchJsonWithTimeout('https://get.geojs.io/v1/ip/geo.json', 4500);
+        if (d && d.ip) {
+            ip = d.ip;
+            const cnCountry = translateGeoTerm(d.country, d.country_code);
+            const cnCity = translateGeoTerm(d.city);
+            geo = `${cnCountry || ''} ${cnCity || ''}`.trim() || '未知';
         }
         window.operatorIp = ip; window.operatorGeo = geo;
         const logData = { dataType: 'ACCESS_LOG', site: SITE_ENV_TAG, time: window.getChinaTime(), ip: ip, geo: geo, ua: navigator.userAgent.split(" (")[0] };

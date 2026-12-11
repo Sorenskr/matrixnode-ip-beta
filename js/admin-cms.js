@@ -175,8 +175,8 @@ function buildProxyPeelCornerHtml(idx, item, isSrActive, isMasked) {
     const primaryClient = getProxyPrimaryClientLabel(item && item.name);
     const cornerText = isSrActive ? primaryClient : 'Shadowrocket';
     const tipText = isSrActive
-        ? `点击撕页切回 ${primaryClient} 二维码`
-        : '点击撕页切换至 Shadowrocket 二维码';
+        ? `点击从右下角翻页切回 ${primaryClient} 二维码`
+        : '点击从右下角翻页切换至 Shadowrocket 二维码';
     return `
         <button type="button" class="proxy-sr-corner ${isSrActive ? 'is-egern-back' : ''}" style="${isMasked ? 'display:none;' : ''}"
                 onclick="toggleProxySrQr(${idx}, event)"
@@ -224,8 +224,10 @@ window.dismissProxyMask = function (idx, event) {
         cardEl.classList.add('is-available');
         const maskEl = cardEl.querySelector('.proxy-unavail-mask');
         if (maskEl) maskEl.style.display = 'none';
+        const list = typeof proxyList !== 'undefined' && Array.isArray(proxyList) ? proxyList : [];
+        const hasUrl = Boolean(list[idx] && String(list[idx].proxyUrl || '').trim());
         const copyBtn = cardEl.querySelector('.proxy-copy-btn');
-        if (copyBtn) copyBtn.style.display = '';
+        if (copyBtn) copyBtn.style.display = hasUrl ? '' : 'none';
         const srCorner = cardEl.querySelector('.proxy-sr-corner');
         if (srCorner) srCorner.style.display = '';
     }
@@ -233,7 +235,7 @@ window.dismissProxyMask = function (idx, event) {
 };
 
 /**
- * 点击前置代理卡片右下角翻页角标：【页面的纸张从左下角撕开】物理翻页切换 + 标题与角标双向互换 + 卡片淡蓝色主题微变
+ * 点击前置代理卡片右下角翻页角标：【纸张从右下角卷页标识处无缝翻向左上角】零闪屏切换 + 标题与角标双向互换 + 卡片淡蓝色主题微变
  */
 window.toggleProxySrQr = function (idx, event) {
     if (event && typeof event.stopPropagation === 'function') {
@@ -259,10 +261,13 @@ window.toggleProxySrQr = function (idx, event) {
     if (!cardEl) return;
 
     const qrBox = cardEl.querySelector('.wifi-qr-box');
-    const imgEl = cardEl.querySelector('img.qr-img');
-    const oldSrc = (imgEl && (imgEl.currentSrc || imgEl.src)) ? (imgEl.currentSrc || imgEl.src) : '';
+    const primaryLayer = qrBox ? qrBox.querySelector('.qr-layer-primary') : null;
+    const srLayer = qrBox ? qrBox.querySelector('.qr-layer-sr') : null;
 
-    // 1. 卡片淡蓝色主题微变
+    // 1. 整张卡片底板纸张在背景层（z-index: 1，文字之下）从右下角翻向左上角，同步切换淡蓝色主题（零文字白闪）
+    if (typeof window.playCardSheetPeel === 'function') {
+        window.playCardSheetPeel(cardEl, !nextSrActive);
+    }
     cardEl.classList.toggle('is-sr-active', nextSrActive);
 
     // 2. 标题文字同步切换（如「李俊鑫组美区前置 | Egern」 <-> 「李俊鑫组美区前置 | Shadowrocket」）
@@ -278,14 +283,14 @@ window.toggleProxySrQr = function (idx, event) {
         clientPill.textContent = nextSrActive ? '🚀 Shadowrocket' : ('📡 ' + primaryClient);
     }
 
-    // 4. 右下角卷页角标文字与底色同步互换（Shadowrocket <-> Egern）
+    // 4. 右下角卷页角标文字与底色同步互换，并播放「旧折角随纸翻走 -> 新折角从右下角柔和卷起」衔接动画
     const cornerBtn = cardEl.querySelector('.proxy-sr-corner');
     if (cornerBtn) {
         cornerBtn.classList.toggle('is-egern-back', nextSrActive);
         cornerBtn.setAttribute('aria-pressed', nextSrActive ? 'true' : 'false');
         cornerBtn.title = nextSrActive
-            ? `点击撕页切回 ${primaryClient} 二维码`
-            : '点击撕页切换至 Shadowrocket 二维码';
+            ? `点击从右下角翻页切回 ${primaryClient} 二维码`
+            : '点击从右下角翻页切换至 Shadowrocket 二维码';
         const underPath = cornerBtn.querySelector('.peel-under-page');
         if (underPath) {
             underPath.setAttribute('fill', `url(#${nextSrActive ? 'peelUnderEg_' : 'peelUnderSr_'}${idx})`);
@@ -295,49 +300,46 @@ window.toggleProxySrQr = function (idx, event) {
             labelEl.textContent = nextSrActive ? primaryClient : 'Shadowrocket';
             labelEl.classList.toggle('is-short', nextSrActive);
         }
+        if (cornerBtn._rebornTimer) clearTimeout(cornerBtn._rebornTimer);
+        cornerBtn.classList.remove('is-corner-reborn');
+        void cornerBtn.offsetWidth;
+        cornerBtn.classList.add('is-corner-reborn');
+        cornerBtn._rebornTimer = setTimeout(() => {
+            cornerBtn.classList.remove('is-corner-reborn');
+            cornerBtn._rebornTimer = null;
+        }, 680);
     }
 
-    // 5. 立即把底层 img 换成目标新二维码，并在上层播放【旧二维码纸张从左下角撕开揭走】特效
-    if (imgEl) {
-        imgEl.style.display = '';
-        imgEl.alt = nextTitle;
-        const fallbackSpan = imgEl.nextElementSibling;
-        if (fallbackSpan && fallbackSpan.classList && fallbackSpan.classList.contains('emoji-fallback')) {
-            fallbackSpan.style.display = 'none';
-        }
-        if (nextSrActive) {
-            const srRaw = String(item.srImgPath || '').trim();
-            imgEl.setAttribute('data-origin-src', srRaw);
-            imgEl.src = normImg(srRaw);
-        } else if (item.qrMode === 'link') {
-            imgEl.setAttribute('data-origin-src', '');
-            if (cardEl.dataset.primaryQrSrc) {
-                imgEl.src = cardEl.dataset.primaryQrSrc;
-            } else {
-                const rawLink = String(item.proxyUrl || '').trim();
-                if (rawLink && typeof waitForQRCode === 'function') {
-                    waitForQRCode(() => {
-                        QRCode.toDataURL(rawLink, { width: 280, margin: 2 }, (err, dataUrl) => {
-                            if (!err && dataUrl) {
-                                cardEl.dataset.primaryQrSrc = dataUrl;
-                                if (!activeShadowrocketCards.has(srKey)) imgEl.src = dataUrl;
-                            }
-                        });
-                    });
-                }
-            }
-        } else {
-            const origRaw = String(item.imgPath || '').trim();
-            imgEl.setAttribute('data-origin-src', origRaw);
-            imgEl.src = normImg(origRaw);
-        }
-    }
+    // 5. 双图层常驻零闪屏翻页：不修改任何 img.src、不新建 img 节点，直接将顶层旧图从右下角裁剪翻向左上角，露出底层已光栅化就绪的新图
+    if (qrBox && primaryLayer && srLayer) {
+        if (qrBox._qrPeelTimer) clearTimeout(qrBox._qrPeelTimer);
+        const prevFlap = qrBox.querySelector('.qr-peel-flap-only');
+        if (prevFlap) prevFlap.remove();
 
-    if (typeof window.playCardSheetPeel === 'function') {
-        window.playCardSheetPeel(cardEl, !nextSrActive);
-    }
-    if (qrBox && oldSrc && typeof window.playPaperPeelOnBox === 'function') {
-        window.playPaperPeelOnBox(qrBox, oldSrc);
+        const fromLayer = nextSrActive ? primaryLayer : srLayer;
+        const toLayer = nextSrActive ? srLayer : primaryLayer;
+
+        primaryLayer.classList.remove('is-peeling-out');
+        srLayer.classList.remove('is-peeling-out');
+
+        toLayer.classList.add('is-active-layer');
+        fromLayer.classList.remove('is-active-layer');
+        void fromLayer.offsetWidth;
+        fromLayer.classList.add('is-peeling-out');
+
+        const flapOverlay = document.createElement('div');
+        flapOverlay.className = 'qr-peel-overlay qr-peel-flap-only';
+        flapOverlay.setAttribute('aria-hidden', 'true');
+        const flapBar = document.createElement('div');
+        flapBar.className = 'qr-peel-flap';
+        flapOverlay.appendChild(flapBar);
+        qrBox.appendChild(flapOverlay);
+
+        qrBox._qrPeelTimer = setTimeout(() => {
+            fromLayer.classList.remove('is-peeling-out');
+            if (flapOverlay.parentNode) flapOverlay.remove();
+            qrBox._qrPeelTimer = null;
+        }, 680);
     }
 };
 
@@ -377,7 +379,10 @@ window.handleProxyCardClick = function (idx, peelInModal) {
     };
 
     if (isSrActive) {
-        openModalWithImage(displayTitle, normImg(item.srImgPath), modalOpts);
+        const cardEl = document.querySelector(`#proxyGrid .proxy-card[data-proxy-idx="${idx}"]`);
+        const srImgEl = cardEl ? cardEl.querySelector('img.qr-img-sr') : null;
+        const readySrSrc = (srImgEl && srImgEl.currentSrc) ? srImgEl.currentSrc : normImg(item.srImgPath);
+        openModalWithImage(displayTitle, readySrSrc, modalOpts);
         return;
     }
 
@@ -387,7 +392,7 @@ window.handleProxyCardClick = function (idx, peelInModal) {
             openModalWithImage(displayTitle, cardEl.dataset.primaryQrSrc, modalOpts);
             return;
         }
-        const qrImg = cardEl ? cardEl.querySelector('.qr-img') : null;
+        const qrImg = cardEl ? (cardEl.querySelector('img.qr-img-primary') || cardEl.querySelector('.qr-img')) : null;
         if (qrImg && qrImg.src && qrImg.src.startsWith('data:image/')) {
             openModalWithImage(displayTitle, qrImg.src, modalOpts);
             return;
@@ -415,6 +420,10 @@ window.copyProxyUrl = function (idx, event) {
     const item = list[idx];
     if (!item) return;
     const text = String(item.proxyUrl || '').trim();
+    if (!text) {
+        if (typeof showToast === 'function') showToast('⚠️ 该节点暂未配置可复制的前置链接');
+        return;
+    }
 
     const fallbackCopy = (str) => {
         try {
@@ -469,9 +478,10 @@ window.updateProxyCardsInPlace = function () {
             dotEl.title = proxyStatusLabel(st);
         }
 
+        const hasUrl = Boolean(String(item.proxyUrl || '').trim());
         const copyBtn = cardEl.querySelector('.proxy-copy-btn');
         if (copyBtn) {
-            copyBtn.style.display = isMasked ? 'none' : '';
+            copyBtn.style.display = (!isMasked && hasUrl) ? '' : 'none';
         }
 
         const srCorner = cardEl.querySelector('.proxy-sr-corner');
@@ -578,13 +588,14 @@ window.renderStaticCards = function () {
 
         const rawPrimarySrc = isLinkMode ? '' : String(item.imgPath || '').trim();
         const rawSrSrc = String(item.srImgPath || '').trim();
-        const displayRawSrc = isSrActive ? rawSrSrc : rawPrimarySrc;
-        const initImgSrc = (isLinkMode && !isSrActive) ? '' : esc(normImg(displayRawSrc));
+        const initPrimarySrc = isLinkMode ? '' : esc(normImg(rawPrimarySrc));
+        const initSrSrc = hasSrQr ? esc(normImg(rawSrSrc)) : '';
         const dotCls = st.dotClass || `is-${st.dotState || st.status}`;
         const noteText = String(item.manualNote || st.manualNote || '').trim();
         const showHelp = hasCardHelpEnabled(item);
         const primaryClient = getProxyPrimaryClientLabel(item.name);
         const displayName = formatProxyCardName(item.name, isSrActive);
+        const hasProxyUrl = Boolean(String(item.proxyUrl || '').trim());
 
         const cardEl = document.createElement('div');
         cardEl.className = `wifi-card proxy-card ${isMasked ? 'is-unavailable' : 'is-available'}${showHelp ? ' has-help' : ''}${hasSrQr ? ' has-sr-qr' : ''}${isSrActive ? ' is-sr-active' : ''}${firstProxyEnter ? ' card-fade-in' : ''}`;
@@ -600,12 +611,18 @@ window.renderStaticCards = function () {
             <div class="proxy-card-topbar">
                 <span class="proxy-client-pill ${isSrActive ? 'is-sr' : ''}">${isSrActive ? '🚀 Shadowrocket' : ('📡 ' + esc(primaryClient))}</span>
                 <div class="proxy-topbar-actions">
-                    <button type="button" class="proxy-copy-btn" style="${isMasked ? 'display:none;' : ''}" onclick="copyProxyUrl(${idx}, event)" title="复制前置代理链接">复制</button>
+                    <button type="button" class="proxy-copy-btn" style="${(isMasked || !hasProxyUrl) ? 'display:none;' : ''}" onclick="copyProxyUrl(${idx}, event)" title="复制前置代理链接">复制</button>
                     ${showHelp ? `<button type="button" class="card-help-btn is-inline" title="查看说明" aria-label="查看说明" onclick="event.stopPropagation(); openAnyCardHelp('proxyList', ${idx})">?</button>` : ''}
                 </div>
             </div>
-            <div class="wifi-qr-box qr-viewfinder-box">
-                <img src="${initImgSrc}" data-origin-src="${(isLinkMode && !isSrActive) ? '' : esc(displayRawSrc)}" class="qr-img" data-qr-idx="${idx}" alt="${esc(displayName)}" ${(isLinkMode && !isSrActive) ? '' : 'onerror="imgFallback(this)"'}>
+            <div class="wifi-qr-box qr-viewfinder-box ${hasSrQr ? 'has-dual-qr' : ''}">
+                <div class="qr-layer qr-layer-primary ${!isSrActive ? 'is-active-layer' : ''}">
+                    <img src="${initPrimarySrc}" data-origin-src="${isLinkMode ? '' : esc(rawPrimarySrc)}" class="qr-img qr-img-primary" data-qr-idx="${idx}" alt="${esc(formatProxyCardName(item.name, false))}" ${isLinkMode ? '' : 'onerror="imgFallback(this)"'}>
+                </div>
+                ${hasSrQr ? `
+                <div class="qr-layer qr-layer-sr ${isSrActive ? 'is-active-layer' : ''}">
+                    <img src="${initSrSrc}" data-origin-src="${esc(rawSrSrc)}" class="qr-img qr-img-sr" data-sr-qr-idx="${idx}" alt="${esc(formatProxyCardName(item.name, true))}" onerror="imgFallback(this)">
+                </div>` : ''}
                 <span class="qr-scan-beam" aria-hidden="true"></span>
                 <span class="qr-hover-cta" aria-hidden="true">🔍 点击放大扫码</span>
             </div>
@@ -624,8 +641,16 @@ window.renderStaticCards = function () {
         `;
         proxyGrid.appendChild(cardEl);
 
+        // 提前在空闲帧对 Shadowrocket 二维码进行 GPU 预解码，确保首次点击翻页 0ms 瞬时展现不白闪
+        if (hasSrQr) {
+            const srImgEl = cardEl.querySelector('img.qr-img-sr');
+            if (srImgEl && typeof srImgEl.decode === 'function') {
+                srImgEl.decode().catch(() => {});
+            }
+        }
+
         if (isLinkMode) {
-            const imgEl = cardEl.querySelector('img.qr-img');
+            const imgEl = cardEl.querySelector('img.qr-img-primary') || cardEl.querySelector('img.qr-img');
             const rawLink = String(item.proxyUrl || '').trim();
             if (rawLink && typeof waitForQRCode === 'function') {
                 waitForQRCode(() => {
@@ -633,15 +658,14 @@ window.renderStaticCards = function () {
                         if (!imgEl) return;
                         if (!err && dataUrl) {
                             cardEl.dataset.primaryQrSrc = dataUrl;
-                            if (!activeShadowrocketCards.has(srKey)) {
-                                imgEl.src = dataUrl;
-                            }
-                        } else if (!activeShadowrocketCards.has(srKey) && typeof imgFallback === 'function') {
+                            imgEl.src = dataUrl;
+                            if (typeof imgEl.decode === 'function') imgEl.decode().catch(() => {});
+                        } else if (typeof imgFallback === 'function') {
                             imgFallback(imgEl);
                         }
                     });
                 });
-            } else if (imgEl && !activeShadowrocketCards.has(srKey) && typeof imgFallback === 'function') {
+            } else if (imgEl && typeof imgFallback === 'function') {
                 imgFallback(imgEl);
             }
         }
@@ -840,19 +864,28 @@ function renderQrChipSectionGrid(gridId, listKey, rawList, showIconInChip) {
             </div>
         `;
 
+        const syncParentSectionLayer = () => {
+            document.querySelectorAll('.batch-extra-section').forEach(sec => {
+                const hasOpen = Boolean(sec.querySelector('.app-dl-slot.is-expanded, .pc-soft-slot.is-expanded'));
+                sec.classList.toggle('has-open-popcard', hasOpen);
+            });
+        };
+
         // 鼠标悬停：原地放大展开；鼠标移开：恢复小图标
         slotEl.addEventListener('mouseenter', () => {
             if (window.matchMedia && window.matchMedia('(hover: hover)').matches) {
-                grid.querySelectorAll('.app-dl-slot.is-expanded').forEach(other => {
+                document.querySelectorAll('.app-dl-slot.is-expanded, .pc-soft-slot.is-expanded').forEach(other => {
                     if (other !== slotEl) other.classList.remove('is-expanded');
                 });
                 adjustBatchPopcardPosition(slotEl);
                 slotEl._hoverEnterAt = Date.now();
                 slotEl.classList.add('is-expanded');
+                syncParentSectionLayer();
             }
         });
         slotEl.addEventListener('mouseleave', () => {
             slotEl.classList.remove('is-expanded');
+            syncParentSectionLayer();
         });
 
         // 点击图标或展开卡片：原地切换展开 / 收起（不新开窗口/新标签）
@@ -867,7 +900,7 @@ function renderQrChipSectionGrid(gridId, listKey, rawList, showIconInChip) {
             }
             slotEl._hoverEnterAt = 0;
             const willExpand = !slotEl.classList.contains('is-expanded');
-            grid.querySelectorAll('.app-dl-slot.is-expanded').forEach(other => {
+            document.querySelectorAll('.app-dl-slot.is-expanded, .pc-soft-slot.is-expanded').forEach(other => {
                 if (other !== slotEl) other.classList.remove('is-expanded');
             });
             if (willExpand) {
@@ -876,6 +909,7 @@ function renderQrChipSectionGrid(gridId, listKey, rawList, showIconInChip) {
             } else {
                 slotEl.classList.remove('is-expanded');
             }
+            syncParentSectionLayer();
         });
 
         grid.appendChild(slotEl);
@@ -968,10 +1002,12 @@ window.renderBatchExtraSections = function () {
 document.addEventListener('click', (e) => {
     if (e.target && e.target.closest && e.target.closest('.app-dl-slot')) return;
     document.querySelectorAll('.app-dl-slot.is-expanded').forEach(el => el.classList.remove('is-expanded'));
+    document.querySelectorAll('.batch-extra-section.has-open-popcard').forEach(sec => sec.classList.remove('has-open-popcard'));
 });
 
 /**
- * 覆盖前端基础网络卡片渲染：严格以 SiteContent.data.baseWifiCards 为准，过滤掉 visible === false 的卡片
+ * 覆盖前端基础网络卡片渲染：严格以 SiteContent.data.baseWifiCards 为准，过滤掉 visible === false 的卡片，
+ * 并支持点击密码胶囊直接复制（阻止冒泡触发弹窗）
  */
 window.applyWifiLayoutConfig = function () {
     const softRouterEl = document.getElementById('softRouterSection');
@@ -984,15 +1020,23 @@ window.applyWifiLayoutConfig = function () {
 
     const container = document.getElementById('baseWifiContainer');
     if (!container) return;
+    if (!window.SiteContent || !window.SiteContent.loaded) return;
+    const firstEntrance = !container.dataset.enteredOnce;
+    container.dataset.enteredOnce = '1';
     container.innerHTML = '';
 
     const siteData = (window.SiteContent && window.SiteContent.data) ? window.SiteContent.data : null;
     const wifiCards = (siteData && Array.isArray(siteData.baseWifiCards)) ? siteData.baseWifiCards : [];
 
+    let visIdx = 0;
     wifiCards.forEach((card, idx) => {
         if (!isCmsCardVisible(card)) return;
         const cardEl = document.createElement('div');
-        cardEl.className = `compact-card ${card.danger ? 'danger-card' : ''} ${card.fx && card.fx !== 'default' ? 'fx-' + card.fx : ''}`;
+        cardEl.className = `compact-card ${card.danger ? 'danger-card' : ''} ${card.fx && card.fx !== 'default' ? 'fx-' + card.fx : ''}${firstEntrance ? ' card-fade-in' : ''}`;
+        if (firstEntrance) {
+            cardEl.style.setProperty('--stagger-delay', Math.min(visIdx * 45, 360) + 'ms');
+        }
+        visIdx++;
 
         cardEl.onclick = () => {
             const useLink = card.qrMode === 'link' || (card.qrMode !== 'image' && Boolean(String(card.wifiString || '').trim()));
@@ -1000,22 +1044,45 @@ window.applyWifiLayoutConfig = function () {
                 const targetWifiStr = String(card.wifiString || '').trim() || `WIFI:T:WPA;S:${card.name || ''};P:${card.pwd || ''};;`;
                 openModalWithWifiQr(card.name, targetWifiStr, card.pwd);
             } else {
-                openModalWithImage(card.name, card.img);
+                openModalWithImage(card.name, card.img, {
+                    badge: '📶 基础网络配置',
+                    copyText: card.pwd || '',
+                    copyLabel: '复制 WiFi 密码',
+                    copyToast: '已复制 WiFi 密码'
+                });
             }
         };
 
-        const tagHtml = card.tag ? `<div class="card-tag">${card.tag}</div>` : '';
+        const tagHtml = card.tag ? `<div class="card-tag">${esc(card.tag)}</div>` : '';
         const nameClass = card.large ? 'card-name card-name-large' : 'card-name';
         const pwdClass = card.danger ? 'card-pwd pulse-blue' : 'card-pwd';
         const showHelp = hasCardHelpEnabled(card);
+        const rawPwd = String(card.pwd || '').trim();
+        const hasPwd = Boolean(rawPwd);
 
         cardEl.innerHTML = `
-            <div class="${nameClass}">${card.name}</div>
-            <div class="${pwdClass}">${card.pwd}</div>${tagHtml}
+            <div class="${nameClass}">${esc(card.name)}</div>
+            ${hasPwd ? `<button type="button" class="${pwdClass} is-copyable-pwd" title="点击直接复制密码">${esc(rawPwd)}</button>` : '<div class="card-pwd is-empty-pwd">免密直连</div>'}
+            <span class="compact-hover-hint" aria-hidden="true">点击扫码 ↗</span>${tagHtml}
             ${showHelp
                 ? `<button type="button" class="card-help-btn" title="查看使用说明" aria-label="查看使用说明" onclick="event.stopPropagation(); openAnyCardHelp('baseWifiCards', ${idx})">?</button>`
                 : ''}
         `;
+        const pwdBtn = cardEl.querySelector('.is-copyable-pwd');
+        if (pwdBtn && hasPwd) {
+            pwdBtn.addEventListener('click', (ev) => {
+                ev.stopPropagation();
+                if (typeof window.copyRawTextWithToast === 'function') {
+                    window.copyRawTextWithToast(rawPwd, '✅ 已复制 WiFi 密码');
+                }
+                pwdBtn.classList.add('is-copied');
+                pwdBtn.textContent = '✓ 已复制';
+                setTimeout(() => {
+                    pwdBtn.classList.remove('is-copied');
+                    pwdBtn.textContent = rawPwd;
+                }, 1300);
+            });
+        }
         container.appendChild(cardEl);
     });
 };
@@ -1392,7 +1459,6 @@ function renderCmsPanel() {
             </div>
         </div>
 
-        ${cmsSectionHelpCenter(CMS_SECTIONS[7])}
         ${cmsSectionProxy('proxyList', CMS_SECTIONS[0])}
         ${cmsSectionProxy('companyWifiList', CMS_SECTIONS[1])}
         ${cmsSectionWifi(CMS_SECTIONS[2])}
@@ -1400,6 +1466,7 @@ function renderCmsPanel() {
         ${cmsSectionBackground(CMS_SECTIONS[4])}
         ${cmsSectionGuide(CMS_SECTIONS[5])}
         ${cmsSectionNetTest(CMS_SECTIONS[6])}
+        ${cmsSectionHelpCenter(CMS_SECTIONS[7])}
         ${cmsSectionAppStore(CMS_SECTIONS[8])}
         ${cmsSectionPcSoft(CMS_SECTIONS[9])}
         ${cmsSectionSecretZone(CMS_SECTIONS[10])}
@@ -1638,6 +1705,18 @@ window.cmsClearProxySrQr = function (index) {
     }
     renderCmsPanel();
     if (typeof showToast === 'function') showToast('🗑 已移除 Shadowrocket 二维码（点击顶部保存后全网生效）');
+};
+
+/** 前置代理卡片：手动输入或清空前置链接 proxyUrl 失焦后实时同步前台复制按钮显隐与二维码预览（仅内存预览，不自动发云端） */
+window.cmsSyncProxyUrlPreview = function (index, val) {
+    const item = (cmsState && cmsState.proxyList || [])[index];
+    if (!item) return;
+    cmsDirty = true;
+    item.proxyUrl = String(val || '').trim();
+    if (window.SiteContent && window.SiteContent.data) {
+        window.SiteContent.data = clone(cmsState);
+        window.applySiteContent();
+    }
 };
 
 /** 前置代理卡片：手动输入或清空 Shadowrocket 二维码 URL 失焦后同步前台角标与后台缩略图 */
@@ -2224,7 +2303,7 @@ function cmsSectionProxy(group, sec) {
                         <option value="link" ${qrMode === 'link' ? 'selected' : ''}>② 输入链接自动生成</option>
                     </select></div>
                 <div class="cms-field"><label>前置链接 (proxyUrl，复制内容 &amp; ${qrMode === 'link' ? '自动生成二维码源' : '自动探测源'})</label>
-                    <input type="text" placeholder="IP:端口:账号:密码 或 Egern/socks5/hysteria2 链接" value="${esc(c.proxyUrl || '')}" oninput="cmsSet('${group}',${i},'proxyUrl',this.value)"></div>
+                    <input type="text" placeholder="IP:端口:账号:密码 或 Egern/socks5/hysteria2 链接" value="${esc(c.proxyUrl || '')}" oninput="cmsSet('${group}',${i},'proxyUrl',this.value)" onchange="cmsSyncProxyUrlPreview(${i},this.value)"></div>
                 ${qrMode === 'image' ? `
                 <div class="cms-field"><label>二维码图片 URL (imgPath)</label>
                     <input type="text" placeholder="images/proxy1.jpg 或 Drive 链接" value="${esc(c.imgPath || '')}" oninput="cmsSet('${group}',${i},'imgPath',this.value)"></div>
@@ -3836,14 +3915,17 @@ document.addEventListener('keydown', (e) => {
         return;
     }
 
-    // Ctrl/Cmd + Alt + 1~7（跳转分区）与 Ctrl/Cmd + Alt + S（保存内容）
+    // Ctrl/Cmd + Alt + 1~9（跳转分区 1~9，0 跳转分区 10）与 Ctrl/Cmd + Alt + S（保存内容）
     if ((e.ctrlKey || e.metaKey) && e.altKey && !e.shiftKey) {
-        const digitMatch = /^(?:Digit|Numpad)([1-7])$/.exec(e.code || '');
-        const keyNum = digitMatch ? Number(digitMatch[1]) : (/^[1-7]$/.test(e.key || '') ? Number(e.key) : 0);
-        if (keyNum >= 1 && keyNum <= 7) {
-            e.preventDefault();
-            window.cmsJumpToSection(keyNum);
-            return;
+        const digitMatch = /^(?:Digit|Numpad)([0-9])$/.exec(e.code || '');
+        const rawDigit = digitMatch ? digitMatch[1] : (/^[0-9]$/.test(e.key || '') ? String(e.key) : '');
+        if (rawDigit !== '') {
+            const keyNum = rawDigit === '0' ? 10 : Number(rawDigit);
+            if (keyNum >= 1 && keyNum <= 10) {
+                e.preventDefault();
+                window.cmsJumpToSection(keyNum);
+                return;
+            }
         }
         if (e.code === 'KeyS' || String(e.key || '').toLowerCase() === 's' || e.key === 'ß') {
             e.preventDefault();
