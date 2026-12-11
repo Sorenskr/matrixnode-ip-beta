@@ -16,7 +16,7 @@
         }
     </script>
     -->
-    <meta name="description" content="MatrixNode IP 二维码生成：支持 Egern (iOS) 与 v2rayNG (Android) 的节点分发、台账打表与逆向提取，全程本地解析。">
+    <meta name="description" content="MatrixNode IP 二维码生成：支持 Egern (iOS) 与 v2rayN丨Shadowrocket 的节点分发、台账打表与逆向提取，全程本地解析。">
     <meta name="color-scheme" content="light dark">
     <meta name="theme-color" content="#8ec5fc" media="(prefers-color-scheme: light)">
     <meta name="theme-color" content="#151a28" media="(prefers-color-scheme: dark)">
@@ -26,7 +26,7 @@
     <link rel="preload" as="image" href="images/logo.svg?v=20261210" fetchpriority="high">
     <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
     <link rel="dns-prefetch" href="https://cdn.jsdelivr.net">
-    <link rel="stylesheet" href="css/style.css?v=20261211">
+    <link rel="stylesheet" href="css/style.css?v=20261211e">
 
     <!-- 第三方依赖：defer 保证按序执行且不阻塞解析，integrity 防止 CDN 内容被篡改 -->
     <script src="https://cdn.jsdelivr.net/npm/qrcode@1.5.1/build/qrcode.min.js"
@@ -60,9 +60,9 @@
                             <span class="env-pill">BETA</span>
                         </div>
                         <div class="header-badges">
-                            <span class="header-badge">Egern (iOS)</span>
-                            <span class="header-badge">v2rayNG (Android)</span>
-                            <span class="header-badge is-accent">端到端加密本地解析</span>
+                            <button type="button" class="header-badge is-clickable" onclick="jumpToQuickGen('egern')" title="点击快速前往生成 Egern 二维码">📡 Egern (iOS)</button>
+                            <button type="button" class="header-badge is-clickable" onclick="jumpToQuickGen('sr')" title="点击快速前往生成 v2rayN丨Shadowrocket 二维码">🚀 v2rayN丨Shadowrocket</button>
+                            <span class="header-badge is-accent">🔒 端到端加密本地解析</span>
                         </div>
                     </div>
                 </div>
@@ -112,7 +112,8 @@
                 </div>
             </header>
 
-            <nav class="tabs-nav" role="tablist" aria-label="功能模块切换">
+            <nav class="tabs-nav" id="tabsNav" role="tablist" aria-label="功能模块切换">
+                <span class="tab-glider" id="tabGlider" aria-hidden="true"></span>
                 <button type="button" class="tab-btn active" id="tabBtn-wifi"   role="tab" aria-selected="true"  aria-controls="wifi"       data-tab="wifi">📶 代理 &amp; WiFi</button>
                 <button type="button" class="tab-btn"        id="tabBtn-quick"  role="tab" aria-selected="false" aria-controls="quick"      data-tab="quick">⚡ IP 生成</button>
                 <button type="button" class="tab-btn"        id="tabBtn-batch"  role="tab" aria-selected="false" aria-controls="batch"      data-tab="batch">📋 填写 IP 报表</button>
@@ -132,8 +133,13 @@
                 </div>
                 <p class="wifi-section-tip" id="wifiSectionTip">💡 点击基础网络卡片可一键下发一键配置</p>
 
-                <!-- 动态基础网络卡片容器 (自动左对齐补位) -->
-                <div class="dynamic-cards-flex" id="baseWifiContainer"></div>
+                <!-- 动态基础网络卡片容器 (自动左对齐补位，首屏预置微光骨架屏) -->
+                <div class="dynamic-cards-flex" id="baseWifiContainer">
+                    <div class="compact-card skeleton-card" aria-hidden="true"><div class="sk-line sk-w60"></div><div class="sk-pill sk-w75"></div></div>
+                    <div class="compact-card skeleton-card" aria-hidden="true"><div class="sk-line sk-w50"></div><div class="sk-pill sk-w70"></div></div>
+                    <div class="compact-card skeleton-card" aria-hidden="true"><div class="sk-line sk-w65"></div><div class="sk-pill sk-w60"></div></div>
+                    <div class="compact-card skeleton-card" aria-hidden="true"><div class="sk-line sk-w55"></div><div class="sk-pill sk-w75"></div></div>
+                </div>
 
                 <!-- 软路由分流通道 (由审计后台开关控制显示/隐藏) -->
                 <section id="softRouterSection" style="display: none;">
@@ -161,14 +167,22 @@
                     <button type="button" class="wifi-help-btn" id="secHelpBtn-proxy" onclick="openSectionHelp('proxy')" title="查看本区块说明" aria-label="查看本区块说明" style="display:none;">?</button>
                 </div>
                 <p class="wifi-section-tip" id="proxySectionTip" style="display:none;"></p>
-                <div class="proxy-grid" id="proxyGrid"></div>
+                <div class="proxy-grid" id="proxyGrid">
+                    <div class="wifi-card skeleton-card" aria-hidden="true"><div class="sk-bar"></div><div class="sk-qr"></div><div class="sk-line sk-w75"></div><div class="sk-pill sk-w60"></div></div>
+                    <div class="wifi-card skeleton-card" aria-hidden="true"><div class="sk-bar"></div><div class="sk-qr"></div><div class="sk-line sk-w70"></div><div class="sk-pill sk-w55"></div></div>
+                    <div class="wifi-card skeleton-card" aria-hidden="true"><div class="sk-bar"></div><div class="sk-qr"></div><div class="sk-line sk-w80"></div><div class="sk-pill sk-w65"></div></div>
+                </div>
 
                 <div class="wifi-section-header mt-40">
                     <h3 class="wifi-section-title mb-0" id="companySectionTitle">🏢 公司 WiFi 二维码</h3>
                     <button type="button" class="wifi-help-btn" id="secHelpBtn-company" onclick="openSectionHelp('company')" title="查看本区块说明" aria-label="查看本区块说明" style="display:none;">?</button>
                 </div>
                 <p class="wifi-section-tip" id="companySectionTip" style="display:none;"></p>
-                <div class="company-grid" id="companyGrid"></div>
+                <div class="company-grid" id="companyGrid">
+                    <div class="wifi-card skeleton-card" aria-hidden="true"><div class="sk-qr"></div><div class="sk-line sk-w65"></div></div>
+                    <div class="wifi-card skeleton-card" aria-hidden="true"><div class="sk-qr"></div><div class="sk-line sk-w70"></div></div>
+                    <div class="wifi-card skeleton-card" aria-hidden="true"><div class="sk-qr"></div><div class="sk-line sk-w60"></div></div>
+                </div>
             </section>
 
             <!-- 模块 2: IP 生成 -->
@@ -195,7 +209,7 @@
                             </div>
                             <div class="btn-group mt-25">
                                 <button type="button" class="btn-primary" onclick="quickGenerateEgern()">🚀 生成 Egern 二维码</button>
-                                <button type="button" class="btn-green" onclick="quickGenerateV2ray()">🚀 生成 v2rayNG 二维码</button>
+                                <button type="button" class="btn-green" onclick="quickGenerateV2ray()">🚀 生成 v2rayN丨Shadowrocket 二维码</button>
                             </div>
                         </div>
 
@@ -204,18 +218,18 @@
                             <div class="result-content" id="quickEgernLink">点击上方生成按钮后，在此生成长链接...</div>
                         </div>
                         <div class="result-box-wrap mt-15">
-                            <div class="result-header"><span>生成用于使用 v2rayNG、NekoBox 的二维码</span><button type="button" class="copy-btn-small" onclick="copyToClipboard('quickV2rayLink')">复制</button></div>
+                            <div class="result-header"><span>生成用于使用 v2rayN丨Shadowrocket、v2rayNG、NekoBox 的二维码</span><button type="button" class="copy-btn-small" onclick="copyToClipboard('quickV2rayLink')">复制</button></div>
                             <div class="result-content" id="quickV2rayLink">点击上方生成按钮后，在此生成长链接...</div>
                         </div>
                     </div>
                     <div class="split-right qr-centered-panel">
                         <div class="qr-card-side">
                             <h4>Egern 二维码 (iPhone)</h4>
-                            <div class="qr-box" id="quickEgernQr"><div class="qr-placeholder">等待生成中<br>生成后点击可全屏放大</div></div>
+                            <div class="qr-box qr-viewfinder-box" id="quickEgernQr"><div class="qr-placeholder">等待生成中<br>生成后点击可全屏放大</div></div>
                         </div>
                         <div class="qr-card-side mt-20">
-                            <h4>v2rayNG 二维码 (Android)</h4>
-                            <div class="qr-box" id="quickV2rayQr"><div class="qr-placeholder">等待生成中<br>生成后点击可全屏放大</div></div>
+                            <h4>v2rayN丨Shadowrocket 二维码</h4>
+                            <div class="qr-box qr-viewfinder-box" id="quickV2rayQr"><div class="qr-placeholder">等待生成中<br>生成后点击可全屏放大</div></div>
                         </div>
                     </div>
                 </div>
@@ -503,12 +517,16 @@
         </div>
     </main>
 
-    <!-- 普通扫码大图弹窗 -->
+    <!-- 高清扫码海报卡弹窗 -->
     <div class="wifi-modal" id="wifiModal" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
-        <div class="wifi-modal-content">
+        <div class="wifi-modal-content" id="wifiModalCard">
             <button type="button" class="wifi-modal-close" onclick="closeWifiModal()" aria-label="关闭弹窗">×</button>
-            <div class="modal-qr-box" id="modalQrBox"></div>
+            <div class="modal-poster-head" id="modalPosterHead">
+                <span class="modal-poster-badge" id="modalPosterBadge">📱 扫码一键配置</span>
+            </div>
+            <div class="modal-qr-box qr-viewfinder-box" id="modalQrBox"></div>
             <div class="modal-title" id="modalTitle"></div>
+            <div class="modal-actions" id="modalActions"></div>
         </div>
     </div>
 
@@ -624,11 +642,11 @@
 
     <script src="js/api-config.js?v=20261209b" defer></script>
     <script src="js/markdown.js?v=20261209" defer></script>
-    <script src="js/content.js?v=20261211" defer></script>
+    <script src="js/content.js?v=20261211d" defer></script>
     <script src="guide.js?v=20261209" defer></script>
     <script src="js/canvas-engine.js?v=20261209" defer></script>
-    <script src="js/main.js?v=20261209" defer></script>
-    <script src="js/admin-cms.js?v=20261211" defer></script>
+    <script src="js/main.js?v=20261211e" defer></script>
+    <script src="js/admin-cms.js?v=20261211e" defer></script>
     <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js" defer></script>
     <script src="js/inbox.js?v=20261210" defer></script>
 </body>

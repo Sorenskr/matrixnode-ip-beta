@@ -114,9 +114,67 @@ window.currentVisitCounted = false;
 window.getChinaTime = function() { return new Date().toLocaleString('zh-CN', { timeZone: 'Asia/Shanghai', hour12: false }); };
 
 // 超级智能解析引擎 (兼容中文冒号、空格、换行、多余符号)
+function encodeUrlSafeBase64Utf8(str) {
+    const bytes = encodeURIComponent(String(str || '')).replace(/%([0-9A-F]{2})/g, (_, p1) => String.fromCharCode(parseInt(p1, 16)));
+    return btoa(bytes).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+
+function decodeBase64Utf8Safe(b64) {
+    try {
+        let norm = decodeURIComponent(String(b64 || '').trim()).replace(/-/g, '+').replace(/_/g, '/');
+        while (norm.length % 4 !== 0) norm += '=';
+        const bin = atob(norm);
+        const pct = Array.prototype.map.call(bin, c => '%' + ('00' + c.charCodeAt(0).toString(16)).slice(-2)).join('');
+        return decodeURIComponent(pct);
+    } catch (e) {
+        return '';
+    }
+}
+
 function parseProxyString(raw) {
     if (!raw) return null;
-    let s = raw.replace(/：/g, ':').replace(/[\s\r\n]+/g, ':');
+    const trimmed = String(raw).trim();
+
+    // 兼容逆向解析 v2rayN / v2rayNG / Shadowrocket 标准 socks:// 或 socks5:// 链接（支持 Base64 凭证与明文凭证）
+    const socksMatch = /^socks5?:\/\/([^#\s]+)(?:#.*)?$/i.exec(trimmed);
+    if (socksMatch) {
+        let body = socksMatch[1];
+        if (body.indexOf('@') < 0) {
+            const fullDecoded = decodeBase64Utf8Safe(body);
+            if (fullDecoded && fullDecoded.indexOf('@') > 0) body = fullDecoded;
+        }
+        const atIdx = body.lastIndexOf('@');
+        if (atIdx > 0) {
+            const rawAuth = body.slice(0, atIdx);
+            const hostPort = body.slice(atIdx + 1);
+            const hpColon = hostPort.lastIndexOf(':');
+            if (hpColon > 0) {
+                const ip = hostPort.slice(0, hpColon).trim();
+                const port = hostPort.slice(hpColon + 1).trim();
+                let user = '', pass = '';
+                if (rawAuth.indexOf(':') >= 0) {
+                    const cIdx = rawAuth.indexOf(':');
+                    user = decodeURIComponent(rawAuth.slice(0, cIdx));
+                    pass = decodeURIComponent(rawAuth.slice(cIdx + 1));
+                } else {
+                    const decodedAuth = decodeBase64Utf8Safe(rawAuth);
+                    const cIdx = decodedAuth.indexOf(':');
+                    if (cIdx >= 0) {
+                        user = decodedAuth.slice(0, cIdx);
+                        pass = decodedAuth.slice(cIdx + 1);
+                    }
+                }
+                if (ip && port) {
+                    return {
+                        ip, port, user, pass,
+                        standardUrl: `${ip}:${port}:${user}:${pass}`
+                    };
+                }
+            }
+        }
+    }
+
+    let s = trimmed.replace(/：/g, ':').replace(/[\s\r\n]+/g, ':');
     s = s.replace(/:+/g, ':').trim();
     if (s.endsWith(':')) s = s.slice(0, -1);
     if (s.startsWith(':')) s = s.substring(1);
@@ -135,22 +193,143 @@ function parseProxyString(raw) {
 document.addEventListener('DOMContentLoaded', () => {
     if (window.__IS_INBOX_MOBILE_PAGE__) return;
     if (typeof window.resizeCanvas === 'function') window.resizeCanvas();
-    window.addEventListener('resize', () => { if (typeof window.resizeCanvas === 'function') window.resizeCanvas(); });
+    window.syncTabGlider = function () {
+        const nav = document.getElementById('tabsNav') || document.querySelector('.tabs-nav');
+        const glider = document.getElementById('tabGlider');
+        if (!nav || !glider) return;
+        const activeBtn = nav.querySelector('.tab-btn.active');
+        if (!activeBtn || activeBtn.offsetParent === null) {
+            glider.style.opacity = '0';
+            return;
+        }
+        glider.style.width = activeBtn.offsetWidth + 'px';
+        glider.style.height = activeBtn.offsetHeight + 'px';
+        glider.style.top = activeBtn.offsetTop + 'px';
+        glider.style.transform = `translate3d(${activeBtn.offsetLeft}px, 0, 0)`;
+        glider.style.opacity = '1';
+    };
 
-    document.querySelectorAll('.tab-btn').forEach(btn => {
+    window.addEventListener('resize', () => {
+        if (typeof window.resizeCanvas === 'function') window.resizeCanvas();
+        if (typeof window.syncTabGlider === 'function') window.syncTabGlider();
+    });
+
+    // 卡片 3D 物理微倾斜透视 + 鼠标跟随镜面流光（Spotlight & 3D Tilt）
+    const mainWrap = document.getElementById('mainWrapper');
+    const canHover3D = typeof window.matchMedia === 'function' && window.matchMedia('(hover: hover)').matches;
+    if (mainWrap) {
+        let rafPending = false;
+        let lastEvt = null;
+        let activeTiltCard = null;
+
+        const resetTiltCard = (c) => {
+            if (!c) return;
+            c.classList.remove('is-tilting');
+            c.style.setProperty('--rx', '0deg');
+            c.style.setProperty('--ry', '0deg');
+        };
+
+        mainWrap.addEventListener('mousemove', (ev) => {
+            lastEvt = ev;
+            if (rafPending) return;
+            rafPending = true;
+            requestAnimationFrame(() => {
+                rafPending = false;
+                if (!lastEvt || !(lastEvt.target instanceof Element)) return;
+                const card = lastEvt.target.closest('.compact-card, .wifi-card, .net-test-card');
+                if (activeTiltCard && activeTiltCard !== card) {
+                    resetTiltCard(activeTiltCard);
+                    activeTiltCard = null;
+                }
+                if (!card || card.classList.contains('skeleton-card') || card.classList.contains('is-unavailable')) return;
+                const rect = card.getBoundingClientRect();
+                if (!rect.width || !rect.height) return;
+                const lx = lastEvt.clientX - rect.left;
+                const ly = lastEvt.clientY - rect.top;
+                card.style.setProperty('--mx', lx + 'px');
+                card.style.setProperty('--my', ly + 'px');
+                if (canHover3D && !document.body.classList.contains('no-card-hover')) {
+                    const nx = (lx / rect.width) - 0.5;
+                    const ny = (ly / rect.height) - 0.5;
+                    card.style.setProperty('--rx', (-ny * 8.5).toFixed(2) + 'deg');
+                    card.style.setProperty('--ry', (nx * 8.5).toFixed(2) + 'deg');
+                    card.classList.add('is-tilting');
+                    activeTiltCard = card;
+                }
+            });
+        }, { passive: true });
+
+        mainWrap.addEventListener('mouseleave', () => {
+            if (activeTiltCard) {
+                resetTiltCard(activeTiltCard);
+                activeTiltCard = null;
+            }
+        }, { passive: true });
+    }
+
+    // 全局点击水波光环涟漪反馈（Tactile Click Ripple）
+    document.addEventListener('pointerdown', (ev) => {
+        if (ev.button && ev.button !== 0) return;
+        if (!(ev.target instanceof Element)) return;
+        if (ev.target.closest('input, textarea, select, .proxy-sr-corner, .card-pwd')) return;
+        const host = ev.target.closest('.btn-primary, .btn-green, .btn-pink, .btn-ghost, .tab-btn, .text-link, .modal-action-btn, .theme-toggle, .feedback-btn, .wifi-card');
+        if (!host || host.classList.contains('skeleton-card') || host.classList.contains('is-unavailable')) return;
+        const rect = host.getBoundingClientRect();
+        if (!rect.width || !rect.height) return;
+        const ripple = document.createElement('span');
+        const size = Math.min(Math.max(rect.width, rect.height) * 1.15, 260);
+        ripple.className = 'ui-click-ripple';
+        ripple.style.width = ripple.style.height = size + 'px';
+        ripple.style.left = (ev.clientX - rect.left - size / 2) + 'px';
+        ripple.style.top = (ev.clientY - rect.top - size / 2) + 'px';
+        host.appendChild(ripple);
+        setTimeout(() => { if (ripple.parentNode) ripple.remove(); }, 580);
+    }, { passive: true });
+
+    const allTabBtns = Array.from(document.querySelectorAll('.tab-btn'));
+    let currentTabIdx = Math.max(0, allTabBtns.findIndex(b => b.classList.contains('active')));
+
+    allTabBtns.forEach((btn, nextIdx) => {
         btn.onclick = () => {
-            document.querySelectorAll('.tab-btn').forEach(b => { b.classList.remove('active'); b.setAttribute('aria-selected', 'false'); });
-            document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
+            const dirCls = nextIdx >= currentTabIdx ? 'tab-slide-right' : 'tab-slide-left';
+            currentTabIdx = nextIdx;
+            allTabBtns.forEach(b => { b.classList.remove('active'); b.setAttribute('aria-selected', 'false'); });
+            document.querySelectorAll('.tab-content').forEach(c => {
+                c.classList.remove('active', 'tab-slide-right', 'tab-slide-left');
+            });
             btn.classList.add('active');
             btn.setAttribute('aria-selected', 'true');
-            document.getElementById(btn.dataset.tab).classList.add('active');
+            const targetSec = document.getElementById(btn.dataset.tab);
+            if (targetSec) {
+                void targetSec.offsetWidth;
+                targetSec.classList.add('active', dirCls);
+            }
             document.getElementById('mainWrapper').scrollTop = 0; 
+            window.syncTabGlider();
             if(btn.dataset.tab === 'adminPanel') { 
                 injectAdminControls();
                 if(myTrafficChart) setTimeout(() => myTrafficChart.resize(), 100); 
             }
-        }
+        };
     });
+    requestAnimationFrame(() => window.syncTabGlider());
+    setTimeout(() => window.syncTabGlider(), 180);
+
+    // 顶栏协议徽章点击快速跳往「⚡ IP 生成」并高亮输入框
+    window.jumpToQuickGen = function (mode) {
+        const quickBtn = document.getElementById('tabBtn-quick');
+        if (quickBtn) quickBtn.click();
+        setTimeout(() => {
+            const inp = document.getElementById('quickIp');
+            if (inp) {
+                inp.focus();
+                inp.classList.remove('input-pulse-focus');
+                void inp.offsetWidth;
+                inp.classList.add('input-pulse-focus');
+            }
+            showToast(mode === 'sr' ? '🚀 粘贴节点数据即可生成 v2rayN丨Shadowrocket 二维码' : '📡 粘贴节点数据即可生成 Egern 二维码');
+        }, 120);
+    };
 
     const wifiModal = document.getElementById('wifiModal');
     if(wifiModal) wifiModal.addEventListener('click', (e) => { if (e.target === wifiModal) closeWifiModal(); });
@@ -218,16 +397,24 @@ function applyWifiLayoutConfig() {
 
     const container = document.getElementById('baseWifiContainer');
     if (!container) return;
+    if (!window.SiteContent || !window.SiteContent.loaded) return;
     container.innerHTML = '';
 
-    const contentData = (window.SiteContent && window.SiteContent.remote && window.SiteContent.data) ? window.SiteContent.data : null;
+    const contentData = (window.SiteContent && window.SiteContent.data) ? window.SiteContent.data : null;
     const list = (contentData && Array.isArray(contentData.baseWifiCards)) ? contentData.baseWifiCards : [];
+    const firstEntrance = !container.dataset.enteredOnce;
+    container.dataset.enteredOnce = '1';
 
+    let visIdx = 0;
     list.forEach((card, idx) => {
         const isVis = typeof window.isCardVisible === 'function' ? window.isCardVisible(card) : (card && card.visible !== false);
         if (!isVis) return;
         const cardEl = document.createElement('div');
-        cardEl.className = `compact-card ${card.danger ? 'danger-card' : ''} ${card.fx && card.fx !== 'default' ? 'fx-' + card.fx : ''}`;
+        cardEl.className = `compact-card ${card.danger ? 'danger-card' : ''} ${card.fx && card.fx !== 'default' ? 'fx-' + card.fx : ''}${firstEntrance ? ' card-fade-in' : ''}`;
+        if (firstEntrance) {
+            cardEl.style.setProperty('--stagger-delay', Math.min(visIdx * 45, 360) + 'ms');
+        }
+        visIdx++;
         
         cardEl.onclick = () => {
             const useLink = card.qrMode === 'link' || (card.qrMode !== 'image' && card.wifiString);
@@ -235,41 +422,251 @@ function applyWifiLayoutConfig() {
                 const targetWifiStr = card.wifiString || `WIFI:T:WPA;S:${card.name || ''};P:${card.pwd || ''};;`;
                 openModalWithWifiQr(card.name, targetWifiStr, card.pwd);
             } else {
-                openModalWithImage(card.name, card.img);
+                openModalWithImage(card.name, card.img, {
+                    badge: '📶 基础网络配置',
+                    copyText: card.pwd || '',
+                    copyLabel: '复制 WiFi 密码'
+                });
             }
         };
         
         let tagHtml = card.tag ? `<div class="card-tag">${card.tag}</div>` : '';
         let nameClass = card.large ? 'card-name card-name-large' : 'card-name';
         let pwdClass = card.danger ? 'card-pwd pulse-blue' : 'card-pwd';
+        const hasPwd = Boolean(String(card.pwd || '').trim());
 
         cardEl.innerHTML = `
             <div class="${nameClass}">${card.name}</div>
-            <div class="${pwdClass}">${card.pwd}</div>${tagHtml}
+            ${hasPwd ? `<button type="button" class="${pwdClass} is-copyable-pwd" title="点击直接复制密码">${card.pwd}</button>` : '<div class="card-pwd is-empty-pwd">免密直连</div>'}
+            <span class="compact-hover-hint" aria-hidden="true">点击扫码 ↗</span>${tagHtml}
             ${(card.helpType === 'image' && card.helpImg) || (card.helpType === 'text' && card.helpText)
                 ? `<button type="button" class="card-help-btn" title="查看使用说明" aria-label="查看使用说明" onclick="event.stopPropagation(); if(typeof openAnyCardHelp==='function'){openAnyCardHelp('baseWifiCards', ${idx});}else{openCardHelp('${card.id}');}">?</button>`
                 : ''}
         `;
+        const pwdBtn = cardEl.querySelector('.is-copyable-pwd');
+        if (pwdBtn && hasPwd) {
+            pwdBtn.addEventListener('click', (ev) => {
+                ev.stopPropagation();
+                window.copyRawTextWithToast(String(card.pwd).trim(), '✅ 已复制 WiFi 密码');
+                const origTxt = card.pwd;
+                pwdBtn.classList.add('is-copied');
+                pwdBtn.textContent = '✓ 已复制';
+                setTimeout(() => {
+                    pwdBtn.classList.remove('is-copied');
+                    pwdBtn.textContent = origTxt;
+                }, 1300);
+            });
+        }
         container.appendChild(cardEl);
     });
+}
+
+window.copyRawTextWithToast = function (str, toastMsg) {
+    const text = String(str || '').trim();
+    if (!text) return showToast('⚠️ 无可复制内容');
+    const fallback = () => {
+        try {
+            const ta = document.createElement('textarea');
+            ta.value = text;
+            ta.setAttribute('readonly', 'readonly');
+            ta.style.position = 'fixed';
+            ta.style.top = '-9999px';
+            document.body.appendChild(ta);
+            ta.select();
+            document.execCommand('copy');
+            document.body.removeChild(ta);
+        } catch (e) {}
+        showToast(toastMsg || '✅ 复制成功');
+    };
+    if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+        navigator.clipboard.writeText(text).then(() => showToast(toastMsg || '✅ 复制成功')).catch(fallback);
+    } else {
+        fallback();
+    }
+};
+
+/**
+ * 物理纸张「从左下角撕开揭走」翻页特效引擎（适用于卡片二维码框与海报弹窗二维码框）
+ */
+window.playPaperPeelOnBox = function (qrBoxEl, oldImgSrc) {
+    if (!qrBoxEl || !oldImgSrc) return;
+    const prevOverlay = qrBoxEl.querySelector('.qr-peel-overlay');
+    if (prevOverlay) prevOverlay.remove();
+
+    const overlay = document.createElement('div');
+    overlay.className = 'qr-peel-overlay';
+    overlay.setAttribute('aria-hidden', 'true');
+
+    const oldLayer = document.createElement('div');
+    oldLayer.className = 'qr-peel-old';
+    const cloneImg = document.createElement('img');
+    cloneImg.src = oldImgSrc;
+    cloneImg.alt = '';
+    oldLayer.appendChild(cloneImg);
+
+    const flapLayer = document.createElement('div');
+    flapLayer.className = 'qr-peel-flap';
+
+    overlay.appendChild(oldLayer);
+    overlay.appendChild(flapLayer);
+    qrBoxEl.appendChild(overlay);
+
+    setTimeout(() => {
+        if (overlay.parentNode) overlay.remove();
+    }, 720);
+};
+
+/**
+ * 整张前置代理卡片纸面「从左下角撕开掀起」联动特效（露出底下的淡蓝色/白色新卡面）
+ */
+window.playCardSheetPeel = function (cardEl, wasSrActive) {
+    if (!cardEl) return;
+    const prev = cardEl.querySelector('.card-sheet-peel-overlay');
+    if (prev) prev.remove();
+
+    const overlay = document.createElement('div');
+    overlay.className = 'card-sheet-peel-overlay';
+    overlay.setAttribute('aria-hidden', 'true');
+
+    const sheet = document.createElement('div');
+    sheet.className = 'card-sheet-peel-old ' + (wasSrActive ? 'is-from-sr' : 'is-from-default');
+
+    const flap = document.createElement('div');
+    flap.className = 'card-sheet-peel-flap';
+
+    overlay.appendChild(sheet);
+    overlay.appendChild(flap);
+    cardEl.appendChild(overlay);
+
+    cardEl.classList.remove('is-peel-settling');
+    void cardEl.offsetWidth;
+    cardEl.classList.add('is-peel-settling');
+
+    setTimeout(() => {
+        if (overlay.parentNode) overlay.remove();
+        cardEl.classList.remove('is-peel-settling');
+    }, 720);
+};
+
+window.downloadModalQrImage = function () {
+    const boxEl = document.getElementById('modalQrBox');
+    const titleEl = document.getElementById('modalTitle');
+    const img = boxEl ? boxEl.querySelector('img') : null;
+    if (!img || !img.src) return showToast('⚠️ 当前没有可保存的二维码');
+    const rawTitle = (titleEl ? titleEl.innerText : 'MatrixNode_QR').split('\n')[0].trim().replace(/[\\/:*?"<>|]+/g, '_') || 'MatrixNode_QR';
+
+    const triggerDownload = (href) => {
+        const a = document.createElement('a');
+        a.href = href;
+        a.download = rawTitle + '.png';
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        showToast('💾 已保存高清二维码图片');
+    };
+
+    if (img.src.startsWith('data:image/')) {
+        triggerDownload(img.src);
+        return;
+    }
+
+    const exportImg = new Image();
+    exportImg.crossOrigin = 'anonymous';
+    exportImg.onload = function () {
+        try {
+            const size = Math.max(exportImg.naturalWidth || 360, 360);
+            const pad = Math.round(size * 0.08);
+            const canvas = document.createElement('canvas');
+            canvas.width = size + pad * 2;
+            canvas.height = size + pad * 2;
+            const ctx = canvas.getContext('2d');
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+            ctx.drawImage(exportImg, pad, pad, size, size);
+            const pngUrl = canvas.toDataURL('image/png');
+            triggerDownload(pngUrl);
+        } catch (err) {
+            window.open(img.src, '_blank', 'noopener,noreferrer');
+            showToast('📷 已在新标签页打开二维码原图，可右键/长按保存');
+        }
+    };
+    exportImg.onerror = function () {
+        window.open(img.src, '_blank', 'noopener,noreferrer');
+        showToast('📷 已在新标签页打开二维码原图，可右键/长按保存');
+    };
+    exportImg.src = img.src;
+};
+
+function renderModalPosterMeta(opts) {
+    const options = opts || {};
+    const cardEl = document.getElementById('wifiModalCard');
+    const badgeEl = document.getElementById('modalPosterBadge');
+    const actionsEl = document.getElementById('modalActions');
+
+    if (cardEl) {
+        cardEl.classList.toggle('is-sr-theme', options.cardTheme === 'sr');
+    }
+    if (badgeEl) {
+        badgeEl.textContent = options.badge || '📱 扫码一键配置';
+        badgeEl.className = 'modal-poster-badge' + (options.cardTheme === 'sr' ? ' is-sr' : '');
+    }
+    if (actionsEl) {
+        actionsEl.innerHTML = '';
+        if (typeof options.onSwitchMode === 'function' && options.switchBtnLabel) {
+            const swBtn = document.createElement('button');
+            swBtn.type = 'button';
+            swBtn.className = 'modal-action-btn is-switch' + (options.cardTheme === 'sr' ? ' is-sr' : '');
+            swBtn.textContent = options.switchBtnLabel;
+            swBtn.onclick = () => options.onSwitchMode();
+            actionsEl.appendChild(swBtn);
+        }
+        if (options.copyText) {
+            const cpBtn = document.createElement('button');
+            cpBtn.type = 'button';
+            cpBtn.className = 'modal-action-btn is-copy';
+            cpBtn.textContent = '📋 ' + (options.copyLabel || '复制链接');
+            cpBtn.onclick = () => window.copyRawTextWithToast(options.copyText, '✅ ' + (options.copyToast || '已复制到剪贴板'));
+            actionsEl.appendChild(cpBtn);
+        }
+        const dlBtn = document.createElement('button');
+        dlBtn.type = 'button';
+        dlBtn.className = 'modal-action-btn is-save';
+        dlBtn.textContent = '💾 保存二维码';
+        dlBtn.onclick = () => window.downloadModalQrImage();
+        actionsEl.appendChild(dlBtn);
+    }
+}
+
+function showWifiModalAnimated(modal) {
+    if (!modal) return;
+    modal.style.display = 'flex';
+    requestAnimationFrame(() => modal.classList.add('is-open'));
 }
 
 // 动态生成原生 WiFi 连接二维码
 function openModalWithWifiQr(title, wifiString, pwd) {
     const modal = document.getElementById('wifiModal'); 
     if(!modal) return;
+    const safeTitle = String(title || '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+    const safePwd = String(pwd || '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
     document.getElementById('modalTitle').innerHTML = `
-        <div style="font-weight:700; font-size:16px;">${title}</div>
-        <div style="font-size:13px; color:var(--text-muted); margin-top:5px; font-family:Consolas, monospace;">WiFi密码: ${pwd || ''}</div>
+        <div class="modal-main-name">${safeTitle}</div>
+        ${safePwd ? `<div class="modal-sub-pwd">🔑 WiFi 密码：<span>${safePwd}</span></div>` : '<div class="modal-sub-pwd">📶 扫码免密直连</div>'}
     `;
+    renderModalPosterMeta({
+        badge: '📶 WiFi 扫码自动连接',
+        copyText: pwd || '',
+        copyLabel: '复制密码',
+        copyToast: '已复制 WiFi 密码'
+    });
     waitForQRCode(() => {
-        QRCode.toDataURL(wifiString, { width: 300, margin: 2 }, (err, url) => {
+        QRCode.toDataURL(wifiString, { width: 320, margin: 2 }, (err, url) => {
             if (err) {
                 document.getElementById('modalQrBox').innerHTML = '<div style="padding:40px; color:#999;">二维码生成失败</div>';
             } else {
-                document.getElementById('modalQrBox').innerHTML = `<img src="${url}" style="width:100%;height:100%;object-fit:contain;">`;
+                document.getElementById('modalQrBox').innerHTML = `<img src="${url}" alt="${safeTitle}" style="width:100%;height:100%;object-fit:contain;">`;
             }
-            modal.style.display = 'flex';
+            showWifiModalAnimated(modal);
         });
     });
 }
@@ -319,17 +716,36 @@ function showToast(message, durationMs) {
         toast.classList.remove('show');
     }, waitMs);
 }
-function openModalWithImage(title, imgSrc) {
+function openModalWithImage(title, imgSrc, opts) {
     const modal = document.getElementById('wifiModal');
     if (!modal) return;
+    const options = opts || {};
     const titleEl = document.getElementById('modalTitle');
     const boxEl = document.getElementById('modalQrBox');
-    if (titleEl) titleEl.innerText = String(title || '');
+    const prevImgEl = boxEl ? boxEl.querySelector('img') : null;
+    const prevSrc = (options.peelFromPrev && prevImgEl && prevImgEl.src) ? prevImgEl.src : '';
+
+    if (titleEl) {
+        titleEl.innerHTML = '';
+        const nameDiv = document.createElement('div');
+        nameDiv.className = 'modal-main-name';
+        nameDiv.textContent = String(title || '');
+        titleEl.appendChild(nameDiv);
+        if (options.subtitle) {
+            const subDiv = document.createElement('div');
+            subDiv.className = 'modal-sub-pwd';
+            subDiv.textContent = options.subtitle;
+            titleEl.appendChild(subDiv);
+        }
+    }
+    renderModalPosterMeta(options);
+
     if (boxEl) {
         boxEl.innerHTML = '';
-        const cleanSrc = typeof window.normalizeCloudImageUrl === 'function'
-            ? window.normalizeCloudImageUrl(imgSrc || '')
-            : String(imgSrc || '').trim();
+        const rawStr = String(imgSrc || '').trim();
+        const cleanSrc = (!rawStr.startsWith('data:image/') && typeof window.normalizeCloudImageUrl === 'function')
+            ? window.normalizeCloudImageUrl(rawStr)
+            : rawStr;
         if (!cleanSrc) {
             boxEl.innerHTML = '<div style="padding:40px; color:#999;">暂无二维码图片</div>';
         } else {
@@ -340,11 +756,21 @@ function openModalWithImage(title, imgSrc) {
             img.onerror = function () { window.imgFallback(this); };
             img.src = cache[cleanSrc] || cleanSrc;
             boxEl.appendChild(img);
+            if (prevSrc && typeof window.playPaperPeelOnBox === 'function') {
+                window.playPaperPeelOnBox(boxEl, prevSrc);
+            }
         }
     }
-    modal.style.display = 'flex';
+    showWifiModalAnimated(modal);
 }
-function closeWifiModal() { const m = document.getElementById('wifiModal'); if(m) m.style.display = 'none'; }
+function closeWifiModal() {
+    const m = document.getElementById('wifiModal');
+    if (!m) return;
+    m.classList.remove('is-open');
+    setTimeout(() => {
+        if (!m.classList.contains('is-open')) m.style.display = 'none';
+    }, 200);
+}
 function openFeedbackModal() { const m = document.getElementById('feedbackModal'); if(m) m.style.display = 'flex'; }
 function closeFeedbackModal() { const m = document.getElementById('feedbackModal'); if(m) m.style.display = 'none'; }
 function waitForQRCode(callback) { if (window.QRCode) return callback(); setTimeout(() => waitForQRCode(callback), 50); }
@@ -1006,6 +1432,20 @@ function silentTrackSingleGen(platform, rawIp) {
     } catch(e) {}
 }
 
+function flashGeneratedQrSuccess(qrBoxEl, resultEl) {
+    if (qrBoxEl) {
+        qrBoxEl.classList.remove('is-pop-success');
+        void qrBoxEl.offsetWidth;
+        qrBoxEl.classList.add('is-pop-success');
+    }
+    const wrap = resultEl ? resultEl.closest('.result-box-wrap') : null;
+    if (wrap) {
+        wrap.classList.remove('is-flash-highlight');
+        void wrap.offsetWidth;
+        wrap.classList.add('is-flash-highlight');
+    }
+}
+
 function quickGenerateEgern() {
     const prefix = document.getElementById('namePrefix').value.trim(); const code = document.getElementById('quickCode').value.trim(); const ipStr = document.getElementById('quickIp').value.trim();
     if(!prefix || !ipStr) return showToast('⚠️ 参数不完整'); 
@@ -1016,9 +1456,20 @@ function quickGenerateEgern() {
     const name = code ? `${prefix}${code}` : prefix; 
     const jsonStr = JSON.stringify({ socks5: { server: parsed.ip, port: Number(parsed.port), username: parsed.user, password: parsed.pass, name } });
     const link = `https://egernapp.com/proxies/new?json=${encodeURIComponent(jsonStr)}`;
-    document.getElementById('quickEgernLink').innerText = link;
-    waitForQRCode(() => { QRCode.toDataURL(link, { width: 220, margin: 2 }, (err, url) => {
-        const box = document.getElementById('quickEgernQr'); box.innerHTML = `<img src="${url}" style="width:100%;height:100%;object-fit:cover;border-radius:6px;">`; box.onclick = () => openModalWithImage('Egern (iOS)', url);
+    const linkEl = document.getElementById('quickEgernLink');
+    linkEl.innerText = link;
+    waitForQRCode(() => { QRCode.toDataURL(link, { width: 240, margin: 2 }, (err, url) => {
+        const box = document.getElementById('quickEgernQr');
+        box.innerHTML = `<img src="${url}" alt="Egern 二维码" style="width:100%;height:100%;object-fit:contain;border-radius:6px;"><span class="qr-hover-cta" aria-hidden="true">🔍 点击放大扫码</span>`;
+        box.onclick = () => openModalWithImage('Egern 二维码 (iPhone)', url, {
+            badge: '📡 Egern (iOS) 扫码一键添加',
+            subtitle: `节点名称：${name}`,
+            copyText: link,
+            copyLabel: '复制 Egern 链接',
+            copyToast: '已复制 Egern 节点链接'
+        });
+        flashGeneratedQrSuccess(box, linkEl);
+        showToast('✨ Egern 二维码已生成（点击二维码可全屏放大）');
     });});
     silentTrackSingleGen("Egern", parsed.standardUrl);
     
@@ -1039,12 +1490,26 @@ function quickGenerateV2ray() {
     if(!parsed) return showToast('❌ 节点源受损或格式错误');
     
     const name = code ? `${prefix}${code}` : prefix;
-    const link = `socks://${encodeURIComponent(parsed.user)}:${encodeURIComponent(parsed.pass)}@${parsed.ip}:${parsed.port}#${encodeURIComponent(name)}`;
-    document.getElementById('quickV2rayLink').innerText = link;
-    waitForQRCode(() => { QRCode.toDataURL(link, { width: 220, margin: 2 }, (err, url) => {
-        const box = document.getElementById('quickV2rayQr'); box.innerHTML = `<img src="${url}" style="width:100%;height:100%;object-fit:cover;border-radius:6px;">`; box.onclick = () => openModalWithImage('v2rayNG (Android)', url);
+    // SIP002 / v2rayN / v2rayNG / Shadowrocket 四端通用 URL-safe Base64 凭证格式：socks://BASE64(user:pass)@ip:port#remark
+    const b64Auth = encodeUrlSafeBase64Utf8(`${parsed.user}:${parsed.pass}`);
+    const link = `socks://${b64Auth}@${parsed.ip}:${parsed.port}#${encodeURIComponent(name)}`;
+    const linkEl = document.getElementById('quickV2rayLink');
+    linkEl.innerText = link;
+    waitForQRCode(() => { QRCode.toDataURL(link, { width: 240, margin: 2 }, (err, url) => {
+        const box = document.getElementById('quickV2rayQr');
+        box.innerHTML = `<img src="${url}" alt="v2rayN丨Shadowrocket 二维码" style="width:100%;height:100%;object-fit:contain;border-radius:6px;"><span class="qr-hover-cta" aria-hidden="true">🔍 点击放大扫码</span>`;
+        box.onclick = () => openModalWithImage('v2rayN丨Shadowrocket 二维码', url, {
+            badge: '🚀 v2rayN丨Shadowrocket 通用扫码',
+            cardTheme: 'sr',
+            subtitle: `节点名称：${name}`,
+            copyText: link,
+            copyLabel: '复制通用节点链接',
+            copyToast: '已复制 v2rayN丨Shadowrocket 链接'
+        });
+        flashGeneratedQrSuccess(box, linkEl);
+        showToast('🚀 v2rayN丨Shadowrocket 二维码已生成');
     });});
-    silentTrackSingleGen("v2rayNG", parsed.standardUrl);
+    silentTrackSingleGen("v2rayN|Shadowrocket", parsed.standardUrl);
     
     const batchInput = document.getElementById('batchInput'); 
     if(batchInput && !batchInput.value.includes(parsed.standardUrl)) { 
@@ -1268,6 +1733,7 @@ function triggerAdminCount() {
         if (adminKey === "Qq112233") {
             localStorage.setItem('mnAdminToken', adminKey);
             document.getElementById('adminTabBtn').style.display = "block"; 
+            if (typeof window.syncTabGlider === 'function') window.syncTabGlider();
             showToast("🔓 系统已挂载，开启上帝视角"); 
             injectAdminControls(); 
             refreshAdminLogs(); 

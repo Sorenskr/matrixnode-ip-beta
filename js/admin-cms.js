@@ -89,39 +89,45 @@ function proxyStatusLabel(stOrStatus) {
  */
 function buildProxyMetaHtml(item, st) {
     const firstOnline = st.firstOnlineAt || (item && item.firstOnlineAt) || '—';
-    let statusLine = '';
+    let capsuleCls = 'is-unknown';
+    let capsuleText = '⚪ 状态：待检测';
     if (st.status === 'up') {
         const loc = st.locationText || '海外出口';
         const latSec = st.latencySecText
             || (st.latencyMs > 0 ? `${(Number(st.latencyMs) / 1000).toFixed(2)}s` : '正常');
         if (st.dotState === 'slow' || st.quality === 'slow') {
-            statusLine = `<div class="proxy-meta-line proxy-meta-slow">📍 出口：${esc(loc)} · 🐢 ${esc(latSec)} · 较慢</div>`;
+            capsuleCls = 'is-slow';
+            capsuleText = `📍 ${esc(loc)} · 🐢 ${esc(latSec)} · 较慢`;
         } else {
-            statusLine = `<div class="proxy-meta-line proxy-meta-up">📍 出口：${esc(loc)} · ⚡ ${esc(latSec)}${st.isManual ? '（强制标绿）' : ''}</div>`;
+            capsuleCls = 'is-up';
+            capsuleText = `📍 ${esc(loc)} · ⚡ ${esc(latSec)}${st.isManual ? '（标绿）' : ''}`;
         }
     } else if (st.status === 'down') {
         const downTime = (item && item.statusOverride === 'down' && item.manualDownAt)
             ? item.manualDownAt
             : (st.downAt || '—');
-        statusLine = `<div class="proxy-meta-line proxy-meta-down">⚠️ 断网：${esc(downTime)}${st.isManual ? '（强制标红）' : ''}</div>`;
+        capsuleCls = 'is-down';
+        capsuleText = `⚠️ 断网：${esc(downTime)}${st.isManual ? '（标红）' : ''}`;
     } else if (st.status === 'expired' || st.isExpired) {
-        statusLine = `<div class="proxy-meta-line proxy-meta-expired">⚪ 状态：数据过期</div>`;
-    } else {
-        statusLine = `<div class="proxy-meta-line proxy-meta-unknown">⚪ 状态：待检测</div>`;
+        capsuleCls = 'is-expired';
+        capsuleText = '⚪ 状态：数据过期';
     }
 
     const noteVal = String((item && item.manualNote) || st.manualNote || '').trim();
     const noteLine = noteVal
-        ? `<div class="proxy-meta-line proxy-meta-note" title="${esc(noteVal)}">📌 备注：${esc(noteVal)}</div>`
+        ? `<div class="proxy-meta-line proxy-meta-note" title="${esc(noteVal)}">📌 ${esc(noteVal)}</div>`
         : '';
 
     const checkCls = (st.status === 'expired' || st.isExpired) ? 'proxy-meta-expired' : 'proxy-meta-check';
-    const checkLine = `<div class="proxy-meta-line ${checkCls}">🕒 ${esc(st.checkedAgoText || '待检测')}</div>`;
     return `
-        <div class="proxy-meta-line proxy-meta-online">📅 首次上线：${esc(firstOnline)}</div>
-        ${statusLine}
+        <div class="proxy-status-capsule-row">
+            <span class="proxy-status-capsule ${capsuleCls}">${capsuleText}</span>
+        </div>
         ${noteLine}
-        ${checkLine}
+        <div class="proxy-meta-foot">
+            <span class="proxy-meta-chip" title="首次上线时间">📅 ${esc(firstOnline)}</span>
+            <span class="proxy-meta-chip ${checkCls}" title="最近探测状态">🕒 ${esc(st.checkedAgoText || '待检测')}</span>
+        </div>
     `;
 }
 
@@ -134,6 +140,74 @@ function getProxySrStateKey(item, idx) {
 
 function hasProxyShadowrocketQr(item) {
     return Boolean(item && String(item.srImgPath || '').trim());
+}
+
+/**
+ * 提取前置代理卡片主面的客户端名称（默认 Egern），用于翻到 Shadowrocket 面后在右下角折角显示返回标识
+ */
+function getProxyPrimaryClientLabel(rawName) {
+    const s = String(rawName || '');
+    if (/v2rayng/i.test(s)) return 'v2rayNG';
+    if (/clash/i.test(s)) return 'Clash';
+    return 'Egern';
+}
+
+/**
+ * 根据当前是否处于 Shadowrocket 翻页态，智能联动切换卡片标题：
+ * 例如「李俊鑫组美区前置 | Egern」/「李俊鑫美区前置丨Egern」 <-> 「李俊鑫组美区前置 | Shadowrocket」
+ */
+function formatProxyCardName(rawName, isSrActive) {
+    const base = String(rawName || '').trim() || '前置代理';
+    if (!isSrActive) return base;
+    if (/egern/i.test(base)) {
+        return base.replace(/egern/gi, 'Shadowrocket');
+    }
+    if (/shadowrocket/i.test(base)) {
+        return base;
+    }
+    return base + ' | Shadowrocket';
+}
+
+/**
+ * 构建右下角高仿真 SVG 弧形卷页折角按钮 HTML
+ */
+function buildProxyPeelCornerHtml(idx, item, isSrActive, isMasked) {
+    const primaryClient = getProxyPrimaryClientLabel(item && item.name);
+    const cornerText = isSrActive ? primaryClient : 'Shadowrocket';
+    const tipText = isSrActive
+        ? `点击撕页切回 ${primaryClient} 二维码`
+        : '点击撕页切换至 Shadowrocket 二维码';
+    return `
+        <button type="button" class="proxy-sr-corner ${isSrActive ? 'is-egern-back' : ''}" style="${isMasked ? 'display:none;' : ''}"
+                onclick="toggleProxySrQr(${idx}, event)"
+                aria-pressed="${isSrActive ? 'true' : 'false'}"
+                title="${esc(tipText)}">
+            <svg class="proxy-peel-svg" viewBox="0 0 84 84" aria-hidden="true" focusable="false">
+                <defs>
+                    <linearGradient id="peelUnderSr_${idx}" x1="0.2" y1="0.2" x2="1" y2="1">
+                        <stop offset="0%" stop-color="#38bdf8"/>
+                        <stop offset="52%" stop-color="#2563eb"/>
+                        <stop offset="100%" stop-color="#1d4ed8"/>
+                    </linearGradient>
+                    <linearGradient id="peelUnderEg_${idx}" x1="0.2" y1="0.2" x2="1" y2="1">
+                        <stop offset="0%" stop-color="#6366f1"/>
+                        <stop offset="55%" stop-color="#4f46e5"/>
+                        <stop offset="100%" stop-color="#312e81"/>
+                    </linearGradient>
+                    <linearGradient id="peelCurlLight_${idx}" x1="0" y1="0" x2="0.95" y2="0.95">
+                        <stop offset="0%" stop-color="#ffffff"/>
+                        <stop offset="46%" stop-color="#f1f5f9"/>
+                        <stop offset="78%" stop-color="#cbd5e1"/>
+                        <stop offset="100%" stop-color="#94a3b8"/>
+                    </linearGradient>
+                </defs>
+                <path class="peel-under-page" fill="url(#${isSrActive ? 'peelUnderEg_' : 'peelUnderSr_'}${idx})" d="M 84 4 L 84 84 L 4 84 Z"/>
+                <path class="peel-under-shadow" fill="rgba(15,23,42,0.18)" d="M 84 4 L 84 22 C 56 28, 28 56, 22 84 L 4 84 Z"/>
+                <path class="peel-curl-flap" fill="url(#peelCurlLight_${idx})" d="M 84 4 C 61 9, 45 21, 31 31 C 21 45, 9 61, 4 84 C 24 68, 43 55, 53 53 C 55 43, 68 24, 84 4 Z"/>
+            </svg>
+            <span class="proxy-sr-corner-label ${isSrActive ? 'is-short' : ''}">${esc(cornerText)}</span>
+        </button>
+    `;
 }
 
 /**
@@ -159,7 +233,7 @@ window.dismissProxyMask = function (idx, event) {
 };
 
 /**
- * 点击前置代理卡片右下角 Shadowrocket 翻页折角：在原二维码与 Shadowrocket 二维码之间平滑翻转切换
+ * 点击前置代理卡片右下角翻页角标：【页面的纸张从左下角撕开】物理翻页切换 + 标题与角标双向互换 + 卡片淡蓝色主题微变
  */
 window.toggleProxySrQr = function (idx, event) {
     if (event && typeof event.stopPropagation === 'function') {
@@ -184,24 +258,49 @@ window.toggleProxySrQr = function (idx, event) {
     const cardEl = document.querySelector(`#proxyGrid .proxy-card[data-proxy-idx="${idx}"]`);
     if (!cardEl) return;
 
-    cardEl.classList.toggle('is-sr-active', nextSrActive);
-
-    const cornerBtn = cardEl.querySelector('.proxy-sr-corner');
-    if (cornerBtn) {
-        cornerBtn.setAttribute('aria-pressed', nextSrActive ? 'true' : 'false');
-        cornerBtn.title = nextSrActive
-            ? '当前为 Shadowrocket 二维码（再次点击返回原二维码）'
-            : '点击切换为 Shadowrocket 二维码';
-    }
-
-    const srBadge = cardEl.querySelector('.proxy-sr-badge');
     const qrBox = cardEl.querySelector('.wifi-qr-box');
     const imgEl = cardEl.querySelector('img.qr-img');
+    const oldSrc = (imgEl && (imgEl.currentSrc || imgEl.src)) ? (imgEl.currentSrc || imgEl.src) : '';
 
-    const applyTargetQr = () => {
-        if (srBadge) srBadge.style.display = nextSrActive ? '' : 'none';
-        if (!imgEl) return;
+    // 1. 卡片淡蓝色主题微变
+    cardEl.classList.toggle('is-sr-active', nextSrActive);
+
+    // 2. 标题文字同步切换（如「李俊鑫组美区前置 | Egern」 <-> 「李俊鑫组美区前置 | Shadowrocket」）
+    const primaryClient = getProxyPrimaryClientLabel(item.name);
+    const nextTitle = formatProxyCardName(item.name, nextSrActive);
+    const titleSpan = cardEl.querySelector('.proxy-title-text');
+    if (titleSpan) titleSpan.textContent = nextTitle;
+
+    // 3. 顶部左侧协议胶囊同步切换
+    const clientPill = cardEl.querySelector('.proxy-client-pill');
+    if (clientPill) {
+        clientPill.classList.toggle('is-sr', nextSrActive);
+        clientPill.textContent = nextSrActive ? '🚀 Shadowrocket' : ('📡 ' + primaryClient);
+    }
+
+    // 4. 右下角卷页角标文字与底色同步互换（Shadowrocket <-> Egern）
+    const cornerBtn = cardEl.querySelector('.proxy-sr-corner');
+    if (cornerBtn) {
+        cornerBtn.classList.toggle('is-egern-back', nextSrActive);
+        cornerBtn.setAttribute('aria-pressed', nextSrActive ? 'true' : 'false');
+        cornerBtn.title = nextSrActive
+            ? `点击撕页切回 ${primaryClient} 二维码`
+            : '点击撕页切换至 Shadowrocket 二维码';
+        const underPath = cornerBtn.querySelector('.peel-under-page');
+        if (underPath) {
+            underPath.setAttribute('fill', `url(#${nextSrActive ? 'peelUnderEg_' : 'peelUnderSr_'}${idx})`);
+        }
+        const labelEl = cornerBtn.querySelector('.proxy-sr-corner-label');
+        if (labelEl) {
+            labelEl.textContent = nextSrActive ? primaryClient : 'Shadowrocket';
+            labelEl.classList.toggle('is-short', nextSrActive);
+        }
+    }
+
+    // 5. 立即把底层 img 换成目标新二维码，并在上层播放【旧二维码纸张从左下角撕开揭走】特效
+    if (imgEl) {
         imgEl.style.display = '';
+        imgEl.alt = nextTitle;
         const fallbackSpan = imgEl.nextElementSibling;
         if (fallbackSpan && fallbackSpan.classList && fallbackSpan.classList.contains('emoji-fallback')) {
             fallbackSpan.style.display = 'none';
@@ -232,23 +331,20 @@ window.toggleProxySrQr = function (idx, event) {
             imgEl.setAttribute('data-origin-src', origRaw);
             imgEl.src = normImg(origRaw);
         }
-    };
+    }
 
-    if (qrBox) {
-        qrBox.classList.remove('is-flipping');
-        void qrBox.offsetWidth;
-        qrBox.classList.add('is-flipping');
-        setTimeout(applyTargetQr, 130);
-        setTimeout(() => qrBox.classList.remove('is-flipping'), 290);
-    } else {
-        applyTargetQr();
+    if (typeof window.playCardSheetPeel === 'function') {
+        window.playCardSheetPeel(cardEl, !nextSrActive);
+    }
+    if (qrBox && oldSrc && typeof window.playPaperPeelOnBox === 'function') {
+        window.playPaperPeelOnBox(qrBox, oldSrc);
     }
 };
 
 /**
- * 点击前置代理卡片：仅在处于未解除的 down 遮罩态时阻止放大；up / unknown（待检测）或已点「点击临时查看」时正常放大当前显示的二维码
+ * 点击前置代理卡片：打开高清扫码海报弹窗（支持弹窗内一键撕页切换 Egern / Shadowrocket、复制链接、保存图片）
  */
-window.handleProxyCardClick = function (idx) {
+window.handleProxyCardClick = function (idx, peelInModal) {
     const list = typeof proxyList !== 'undefined' && Array.isArray(proxyList) ? proxyList : [];
     const item = list[idx];
     if (!item) return;
@@ -259,32 +355,52 @@ window.handleProxyCardClick = function (idx) {
         return;
     }
 
+    const hasSr = hasProxyShadowrocketQr(item);
     const srKey = getProxySrStateKey(item, idx);
-    if (hasProxyShadowrocketQr(item) && activeShadowrocketCards.has(srKey)) {
-        openModalWithImage((item.name || '前置代理') + ' · Shadowrocket', normImg(item.srImgPath));
+    const isSrActive = hasSr && activeShadowrocketCards.has(srKey);
+    const primaryClient = getProxyPrimaryClientLabel(item.name);
+    const displayTitle = formatProxyCardName(item.name, isSrActive);
+    const rawProxyUrl = String(item.proxyUrl || '').trim();
+
+    const modalOpts = {
+        badge: isSrActive ? '🚀 Shadowrocket 扫码一键添加' : `📡 ${primaryClient} 扫码一键添加`,
+        cardTheme: isSrActive ? 'sr' : 'default',
+        copyText: rawProxyUrl,
+        copyLabel: '复制前置链接',
+        copyToast: '已复制前置链接',
+        peelFromPrev: Boolean(peelInModal),
+        switchBtnLabel: hasSr ? (isSrActive ? `📄 撕页切回 ${primaryClient}` : '📄 撕页切至 Shadowrocket') : '',
+        onSwitchMode: hasSr ? () => {
+            window.toggleProxySrQr(idx);
+            window.handleProxyCardClick(idx, true);
+        } : null
+    };
+
+    if (isSrActive) {
+        openModalWithImage(displayTitle, normImg(item.srImgPath), modalOpts);
         return;
     }
 
-    if (item.qrMode === 'link' && item.proxyUrl) {
+    if (item.qrMode === 'link' && rawProxyUrl) {
         const cardEl = document.querySelector(`#proxyGrid .proxy-card[data-proxy-idx="${idx}"]`);
         if (cardEl && cardEl.dataset.primaryQrSrc) {
-            openModalWithImage(item.name, cardEl.dataset.primaryQrSrc);
+            openModalWithImage(displayTitle, cardEl.dataset.primaryQrSrc, modalOpts);
             return;
         }
         const qrImg = cardEl ? cardEl.querySelector('.qr-img') : null;
         if (qrImg && qrImg.src && qrImg.src.startsWith('data:image/')) {
-            openModalWithImage(item.name, qrImg.src);
+            openModalWithImage(displayTitle, qrImg.src, modalOpts);
             return;
         }
         if (typeof waitForQRCode === 'function') {
             waitForQRCode(() => {
-                QRCode.toDataURL(String(item.proxyUrl).trim(), { width: 300, margin: 2 }, (err, url) => {
-                    if (!err && url) openModalWithImage(item.name, url);
+                QRCode.toDataURL(rawProxyUrl, { width: 320, margin: 2 }, (err, url) => {
+                    if (!err && url) openModalWithImage(displayTitle, url, modalOpts);
                 });
             });
         }
     } else {
-        openModalWithImage(item.name, normImg(item.imgPath));
+        openModalWithImage(displayTitle, normImg(item.imgPath), modalOpts);
     }
 };
 
@@ -418,7 +534,12 @@ window.handleCompanyCardClick = function (index) {
         return;
     }
     if (typeof openModalWithImage === 'function') {
-        openModalWithImage(item.name || '公司 WiFi', item.imgPath || '');
+        openModalWithImage(item.name || '公司 WiFi', normImg(item.imgPath || ''), {
+            badge: '🏢 公司 WiFi 扫码连接',
+            copyText: item.pwd || '',
+            copyLabel: '复制 WiFi 密码',
+            copyToast: '已复制 WiFi 密码'
+        });
     }
 };
 
@@ -431,11 +552,16 @@ function hasCardHelpEnabled(item) {
 window.renderStaticCards = function () {
     const proxyGrid = document.getElementById('proxyGrid');
     const companyGrid = document.getElementById('companyGrid');
-    if (proxyGrid) proxyGrid.innerHTML = '';
-    if (companyGrid) companyGrid.innerHTML = '';
+    if (!window.SiteContent || !window.SiteContent.loaded) return;
+
+    const firstProxyEnter = proxyGrid && !proxyGrid.dataset.enteredOnce;
+    const firstCompanyEnter = companyGrid && !companyGrid.dataset.enteredOnce;
+    if (proxyGrid) { proxyGrid.innerHTML = ''; proxyGrid.dataset.enteredOnce = '1'; }
+    if (companyGrid) { companyGrid.innerHTML = ''; companyGrid.dataset.enteredOnce = '1'; }
 
     const siteData = (window.SiteContent && window.SiteContent.data) ? window.SiteContent.data : null;
     const pList = (siteData && Array.isArray(siteData.proxyList)) ? siteData.proxyList : [];
+    let pVisIdx = 0;
     pList.forEach((item, idx) => {
         if (!isCmsCardVisible(item)) return;
         if (!proxyGrid) return;
@@ -457,36 +583,40 @@ window.renderStaticCards = function () {
         const dotCls = st.dotClass || `is-${st.dotState || st.status}`;
         const noteText = String(item.manualNote || st.manualNote || '').trim();
         const showHelp = hasCardHelpEnabled(item);
+        const primaryClient = getProxyPrimaryClientLabel(item.name);
+        const displayName = formatProxyCardName(item.name, isSrActive);
 
         const cardEl = document.createElement('div');
-        cardEl.className = `wifi-card proxy-card ${isMasked ? 'is-unavailable' : 'is-available'}${showHelp ? ' has-help' : ''}${hasSrQr ? ' has-sr-qr' : ''}${isSrActive ? ' is-sr-active' : ''}`;
+        cardEl.className = `wifi-card proxy-card ${isMasked ? 'is-unavailable' : 'is-available'}${showHelp ? ' has-help' : ''}${hasSrQr ? ' has-sr-qr' : ''}${isSrActive ? ' is-sr-active' : ''}${firstProxyEnter ? ' card-fade-in' : ''}`;
+        if (firstProxyEnter) {
+            cardEl.style.setProperty('--stagger-delay', Math.min(pVisIdx * 55, 380) + 'ms');
+        }
+        pVisIdx++;
         cardEl.setAttribute('data-proxy-idx', String(idx));
         cardEl.setAttribute('data-proxy-id', String(item.id || ''));
         cardEl.onclick = () => window.handleProxyCardClick(idx);
 
         cardEl.innerHTML = `
-            <button type="button" class="proxy-copy-btn" style="${isMasked ? 'display:none;' : ''}" onclick="copyProxyUrl(${idx}, event)" title="复制前置代理链接">复制</button>
-            ${showHelp ? `<button type="button" class="card-help-btn" title="查看说明" aria-label="查看说明" onclick="event.stopPropagation(); openAnyCardHelp('proxyList', ${idx})">?</button>` : ''}
-            <div class="wifi-qr-box">
-                ${hasSrQr ? `<span class="proxy-sr-badge" style="${isSrActive ? '' : 'display:none;'}">🚀 Shadowrocket</span>` : ''}
-                <img src="${initImgSrc}" data-origin-src="${(isLinkMode && !isSrActive) ? '' : esc(displayRawSrc)}" class="qr-img" data-qr-idx="${idx}" alt="${esc(item.name)}" ${(isLinkMode && !isSrActive) ? '' : 'onerror="imgFallback(this)"'}>
+            <div class="proxy-card-topbar">
+                <span class="proxy-client-pill ${isSrActive ? 'is-sr' : ''}">${isSrActive ? '🚀 Shadowrocket' : ('📡 ' + esc(primaryClient))}</span>
+                <div class="proxy-topbar-actions">
+                    <button type="button" class="proxy-copy-btn" style="${isMasked ? 'display:none;' : ''}" onclick="copyProxyUrl(${idx}, event)" title="复制前置代理链接">复制</button>
+                    ${showHelp ? `<button type="button" class="card-help-btn is-inline" title="查看说明" aria-label="查看说明" onclick="event.stopPropagation(); openAnyCardHelp('proxyList', ${idx})">?</button>` : ''}
+                </div>
+            </div>
+            <div class="wifi-qr-box qr-viewfinder-box">
+                <img src="${initImgSrc}" data-origin-src="${(isLinkMode && !isSrActive) ? '' : esc(displayRawSrc)}" class="qr-img" data-qr-idx="${idx}" alt="${esc(displayName)}" ${(isLinkMode && !isSrActive) ? '' : 'onerror="imgFallback(this)"'}>
+                <span class="qr-scan-beam" aria-hidden="true"></span>
+                <span class="qr-hover-cta" aria-hidden="true">🔍 点击放大扫码</span>
             </div>
             <div class="wifi-card-title proxy-card-title">
                 <span class="proxy-status-dot ${dotCls}" title="${esc(proxyStatusLabel(st))}"></span>
-                <span class="proxy-title-text">${esc(item.name)}</span>
+                <span class="proxy-title-text">${esc(displayName)}</span>
             </div>
             <div class="proxy-meta">
                 ${buildProxyMetaHtml(item, st)}
             </div>
-            ${hasSrQr ? `
-            <button type="button" class="proxy-sr-corner" style="${isMasked ? 'display:none;' : ''}"
-                    onclick="toggleProxySrQr(${idx}, event)"
-                    aria-pressed="${isSrActive ? 'true' : 'false'}"
-                    title="${isSrActive ? '当前为 Shadowrocket 二维码（再次点击返回原二维码）' : '点击切换为 Shadowrocket 二维码'}">
-                <span class="proxy-sr-corner-bg" aria-hidden="true"></span>
-                <span class="proxy-sr-corner-curl" aria-hidden="true"></span>
-                <span class="proxy-sr-corner-label">Shadowrocket</span>
-            </button>` : ''}
+            ${hasSrQr ? buildProxyPeelCornerHtml(idx, item, isSrActive, isMasked) : ''}
             <div class="proxy-unavail-mask" style="${isMasked ? '' : 'display:none;'}" onclick="event.stopPropagation()">
                 <div class="proxy-unavail-text">暂时无法使用，请联系负责人${noteText ? `<div style="font-size:11.5px;font-weight:500;opacity:0.9;margin-top:4px;">📌 ${esc(noteText)}</div>` : ''}</div>
                 <button type="button" class="proxy-temp-view-btn" onclick="dismissProxyMask(${idx}, event)">点击临时查看</button>
@@ -518,6 +648,7 @@ window.renderStaticCards = function () {
     });
 
     const cList = (siteData && Array.isArray(siteData.companyWifiList)) ? siteData.companyWifiList : [];
+    let cVisIdx = 0;
     cList.forEach((item, idx) => {
         if (!isCmsCardVisible(item)) return;
         if (!companyGrid) return;
@@ -528,12 +659,18 @@ window.renderStaticCards = function () {
         const showHelp = hasCardHelpEnabled(item);
 
         const cardEl = document.createElement('div');
-        cardEl.className = 'wifi-card';
+        cardEl.className = `wifi-card company-wifi-card${firstCompanyEnter ? ' card-fade-in' : ''}`;
+        if (firstCompanyEnter) {
+            cardEl.style.setProperty('--stagger-delay', Math.min(cVisIdx * 45, 360) + 'ms');
+        }
+        cVisIdx++;
         cardEl.onclick = () => window.handleCompanyCardClick(idx);
         cardEl.innerHTML = `
             ${showHelp ? `<button type="button" class="card-help-btn" title="查看说明" aria-label="查看说明" onclick="event.stopPropagation(); openAnyCardHelp('companyWifiList', ${idx})">?</button>` : ''}
-            <div class="wifi-qr-box">
+            <div class="wifi-qr-box qr-viewfinder-box">
                 <img src="${initImgSrc}" data-origin-src="${isLinkMode ? '' : esc(rawCompanyImg)}" class="qr-img" data-company-qr-idx="${idx}" alt="${esc(item.name)}" ${isLinkMode ? '' : 'onerror="imgFallback(this)"'}>
+                <span class="qr-scan-beam" aria-hidden="true"></span>
+                <span class="qr-hover-cta" aria-hidden="true">🔍 点击放大扫码</span>
             </div>
             <div class="wifi-card-title">${esc(item.name)}</div>
         `;

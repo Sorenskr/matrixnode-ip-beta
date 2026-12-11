@@ -1,30 +1,30 @@
 * { margin: 0; padding: 0; box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", Arial, sans-serif; }
 
 :root {
-    --glass-bg: rgba(255, 255, 255, 0.72);
-    --glass-border: rgba(255, 255, 255, 0.58);
-    --glass-card: rgba(255, 255, 255, 0.90);
+    --glass-bg: rgba(255, 255, 255, 0.54);
+    --glass-border: rgba(255, 255, 255, 0.65);
+    --glass-card: rgba(255, 255, 255, 0.84);
     --text-color: #0f172a;
     --text-muted: #475569;
     --accent: #2563eb;
     --accent-soft: rgba(37, 99, 235, 0.11);
-    --shadow: 0 12px 36px rgba(15, 23, 42, 0.08);
-    --card-shadow: 0 4px 16px rgba(15, 23, 42, 0.04);
+    --shadow: 0 16px 44px rgba(15, 23, 42, 0.10);
+    --card-shadow: 0 6px 20px rgba(15, 23, 42, 0.05);
     --btn-primary: linear-gradient(135deg, #2563eb, #1d4ed8);
     --btn-green: linear-gradient(135deg, #22c55e, #16a34a);
     --btn-pink: linear-gradient(135deg, #f43f5e, #e11d48);
 }
 
 body.dark-mode {
-    --glass-bg: rgba(13, 17, 23, 0.76);
-    --glass-border: rgba(255, 255, 255, 0.09);
-    --glass-card: rgba(22, 27, 34, 0.86);
+    --glass-bg: rgba(13, 17, 23, 0.64);
+    --glass-border: rgba(255, 255, 255, 0.11);
+    --glass-card: rgba(22, 27, 34, 0.80);
     --text-color: #e6edf3;
     --text-muted: #9198a1;
     --accent: #3b82f6;
     --accent-soft: rgba(59, 130, 246, 0.16);
-    --shadow: 0 14px 42px rgba(0, 0, 0, 0.50);
-    --card-shadow: 0 4px 16px rgba(0, 0, 0, 0.25);
+    --shadow: 0 18px 48px rgba(0, 0, 0, 0.52);
+    --card-shadow: 0 6px 20px rgba(0, 0, 0, 0.28);
     --btn-primary: linear-gradient(135deg, #3b82f6, #2563eb);
     --btn-green: linear-gradient(135deg, #2ea043, #238636);
     --btn-pink: linear-gradient(135deg, #f85149, #da3633);
@@ -189,11 +189,16 @@ body.dark-mode .music-disc { border-color: rgba(103, 232, 249, 0.65); }
 }
 .qr-popup img { width: 100%; height: 100%; border-radius: 8px; }
 
-/* ================== 主容器 & 极光顶栏 ================== */
+/* ================== 主容器 & 带浅色几何暗纹的极光顶栏 ================== */
 .container {
     max-width: 1260px; margin: 0 auto; height: calc(100vh - 5vh); overflow-y: overlay; overflow-x: hidden;
-    background: var(--glass-bg); backdrop-filter: blur(26px); -webkit-backdrop-filter: blur(26px);
-    border: 1px solid var(--glass-border); border-radius: 26px; box-shadow: var(--shadow);
+    background: var(--glass-bg);
+    backdrop-filter: blur(28px) saturate(165%); -webkit-backdrop-filter: blur(28px) saturate(165%);
+    border: 1px solid var(--glass-border); border-radius: 26px;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.72), var(--shadow);
+}
+body.dark-mode .container {
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), var(--shadow);
 }
 .sticky-top { position: sticky; top: 0; z-index: 1000; }
 
@@ -202,14 +207,26 @@ body.dark-mode .music-disc { border-color: rgba(103, 232, 249, 0.65); }
     padding: 22px 32px; display: flex; align-items: center; gap: 20px; justify-content: space-between;
     color: #fff;
     background:
-        radial-gradient(120% 210% at 92% -35%, rgba(56, 189, 248, 0.38) 0%, rgba(56, 189, 248, 0) 56%),
-        radial-gradient(100% 180% at 0% 120%, rgba(129, 140, 248, 0.40) 0%, rgba(129, 140, 248, 0) 54%),
-        linear-gradient(130deg, #0f172a 0%, #1e3a8a 52%, #4338ca 100%);
-    box-shadow: 0 14px 36px rgba(15, 23, 42, 0.28);
+        radial-gradient(120% 210% at 92% -35%, rgba(56, 189, 248, 0.42) 0%, rgba(56, 189, 248, 0) 56%),
+        radial-gradient(100% 180% at 0% 120%, rgba(129, 140, 248, 0.42) 0%, rgba(129, 140, 248, 0) 54%),
+        linear-gradient(130deg, #0f172a 0%, #1d4ed8 54%, #4338ca 100%);
+    box-shadow: 0 14px 36px rgba(15, 23, 42, 0.24);
 }
+/* 顶栏蓝色区块上的高清晰度精致浅色花纹层（双股流线云水纹 + 菱格四芒星微光点 + 右侧同心极光花环） */
 .header::before {
     content: ''; position: absolute; inset: 0; border-radius: inherit; overflow: hidden; pointer-events: none;
-    background: radial-gradient(circle at 28% -20%, rgba(255, 255, 255, 0.16) 0%, rgba(255, 255, 255, 0) 52%);
+    background-image:
+        url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='128' height='128' viewBox='0 0 128 128'%3E%3Cg fill='none' stroke='%23e0f2fe' stroke-width='1.2' stroke-opacity='0.28'%3E%3Cpath d='M0 32 C 32 10, 32 54, 64 32 C 96 10, 96 54, 128 32'/%3E%3Cpath d='M0 96 C 32 74, 32 118, 64 96 C 96 74, 96 118, 128 96'/%3E%3Cpath d='M64 0 L128 64 L64 128 L0 64 Z' stroke='%23bae6fd' stroke-opacity='0.22' stroke-dasharray='4 4'/%3E%3Ccircle cx='64' cy='64' r='16' stroke-opacity='0.18'/%3E%3C/g%3E%3Cg fill='%23e0f2fe' fill-opacity='0.48'%3E%3Cpath d='M64 58 L65.6 62.4 L70 64 L65.6 65.6 L64 70 L62.4 65.6 L58 64 L62.4 62.4 Z'/%3E%3Ccircle cx='0' cy='64' r='1.8'/%3E%3Ccircle cx='128' cy='64' r='1.8'/%3E%3Ccircle cx='64' cy='0' r='1.8'/%3E%3Ccircle cx='64' cy='128' r='1.8'/%3E%3Ccircle cx='32' cy='32' r='1.4' fill-opacity='0.36'/%3E%3Ccircle cx='96' cy='32' r='1.4' fill-opacity='0.36'/%3E%3Ccircle cx='32' cy='96' r='1.4' fill-opacity='0.36'/%3E%3Ccircle cx='96' cy='96' r='1.4' fill-opacity='0.36'/%3E%3C/g%3E%3C/svg%3E"),
+        url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='480' height='200' viewBox='0 0 480 200'%3E%3Cg fill='none' stroke='%23ffffff' stroke-opacity='0.22' stroke-width='1.25'%3E%3Ccircle cx='375' cy='24' r='52'/%3E%3Ccircle cx='375' cy='24' r='88' stroke-dasharray='6 6'/%3E%3Ccircle cx='375' cy='24' r='128' stroke-opacity='0.16'/%3E%3Ccircle cx='375' cy='24' r='168' stroke-dasharray='3 7' stroke-opacity='0.13'/%3E%3Cpath d='M20 185 Q 130 95 250 175 T 470 140' stroke='%23bae6fd' stroke-opacity='0.24' stroke-width='1.4'/%3E%3Cpath d='M-10 155 Q 115 70 240 150 T 465 110' stroke='%23e0f2fe' stroke-opacity='0.16' stroke-dasharray='5 5'/%3E%3C/g%3E%3C/svg%3E"),
+        radial-gradient(circle at 26% -18%, rgba(255, 255, 255, 0.26) 0%, rgba(255, 255, 255, 0) 56%);
+    background-size: 116px 116px, 480px 200px, 100% 100%;
+    background-repeat: repeat, no-repeat, no-repeat;
+    background-position: 0 0, right -8px center, 0 0;
+    animation: headerPatternDrift 24s linear infinite;
+}
+@keyframes headerPatternDrift {
+    0%   { background-position: 0 0, right -8px center, 0 0; }
+    100% { background-position: 116px 58px, right -8px center, 0 0; }
 }
 .header::after {
     content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 2px; pointer-events: none;
@@ -273,30 +290,54 @@ body.dark-mode .music-disc { border-color: rgba(103, 232, 249, 0.65); }
 .pulse-dot { width: 8px; height: 8px; background: #22c55e; border-radius: 50%; display: inline-block; box-shadow: 0 0 8px #22c55e; animation: flashGreen 2s infinite; }
 @keyframes flashGreen { 0%, 100% { opacity: 1; } 50% { opacity: 0.4; } }
 
-/* ================== 苹果风分段胶囊导航栏 ================== */
+/* ================== 苹果风弹性滑动胶囊导航栏 ================== */
 .tabs-nav {
     display: flex; align-items: center; gap: 6px; padding: 10px 26px;
-    position: relative; background: var(--glass-card);
-    backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px);
+    position: relative;
+    background: rgba(255, 255, 255, 0.56);
+    backdrop-filter: blur(22px) saturate(160%); -webkit-backdrop-filter: blur(22px) saturate(160%);
     border-bottom: 1px solid var(--glass-border);
+}
+body.dark-mode .tabs-nav {
+    background: rgba(17, 24, 39, 0.58);
+}
+.tab-glider {
+    position: absolute;
+    left: 0;
+    top: 10px;
+    height: 36px;
+    width: 0;
+    border-radius: 12px;
+    background: rgba(255, 255, 255, 0.94);
+    border: 1px solid rgba(37, 99, 235, 0.22);
+    box-shadow: 0 4px 14px rgba(37, 99, 235, 0.12), inset 0 1px 0 #ffffff;
+    z-index: 1;
+    opacity: 0;
+    pointer-events: none;
+    transition: transform 0.36s cubic-bezier(0.22, 1, 0.36, 1), width 0.32s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.2s ease;
+}
+body.dark-mode .tab-glider {
+    background: rgba(59, 130, 246, 0.22);
+    border-color: rgba(96, 165, 250, 0.36);
+    box-shadow: 0 4px 16px rgba(37, 99, 235, 0.26), inset 0 1px 0 rgba(255, 255, 255, 0.12);
 }
 .tab-btn {
     padding: 9px 16px; border: 1px solid transparent; background: transparent;
     border-radius: 12px; font-size: 14px; font-weight: 600;
     color: var(--text-muted); position: relative; z-index: 2; cursor: pointer;
 }
-.tab-btn:hover { color: var(--accent); background: var(--accent-soft); transform: none; opacity: 1; }
+.tab-btn:hover { color: var(--accent); background: rgba(37, 99, 235, 0.06); transform: none; opacity: 1; }
 .tab-btn.active {
     color: var(--accent);
-    background: rgba(37, 99, 235, 0.12);
-    border-color: rgba(37, 99, 235, 0.25);
-    box-shadow: 0 2px 10px rgba(37, 99, 235, 0.10);
+    background: transparent;
+    border-color: transparent;
+    box-shadow: none;
 }
 body.dark-mode .tab-btn.active {
     color: #60a5fa;
-    background: rgba(59, 130, 246, 0.18);
-    border-color: rgba(96, 165, 250, 0.30);
-    box-shadow: 0 2px 12px rgba(37, 99, 235, 0.22);
+    background: transparent;
+    border-color: transparent;
+    box-shadow: none;
 }
 
 .content-body { padding: 28px 32px 36px; }
@@ -344,15 +385,59 @@ body.dark-mode .tab-btn.active {
 .compact-grid-5 { display: grid; grid-template-columns: repeat(5, 1fr); gap: 16px; }
 .compact-card {
     background: var(--glass-card); border: 1px solid var(--glass-border); border-radius: 18px;
-    padding: 18px 14px; text-align: center; position: relative;
-    display: flex; flex-direction: column; align-items: center; gap: 6px;
-    box-shadow: var(--card-shadow); cursor: pointer;
+    padding: 18px 14px; text-align: center; position: relative; overflow: visible;
+    display: flex; flex-direction: column; align-items: center; gap: 7px;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.72), var(--card-shadow); cursor: pointer;
+}
+body.dark-mode .compact-card,
+body.dark-mode .wifi-card {
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), var(--card-shadow);
+}
+/* 卡片鼠标跟随柔和微光（Spotlight） */
+.compact-card::after,
+.wifi-card::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 0.28s ease;
+    background: radial-gradient(240px circle at var(--mx, 50%) var(--my, 50%), rgba(59, 130, 246, 0.12), transparent 72%);
+}
+body.dark-mode .compact-card::after,
+body.dark-mode .wifi-card::after {
+    background: radial-gradient(240px circle at var(--mx, 50%) var(--my, 50%), rgba(96, 165, 250, 0.16), transparent 72%);
+}
+.compact-card:hover::after,
+.wifi-card:hover::after {
+    opacity: 1;
 }
 .compact-card:hover { transform: translateY(-4px); box-shadow: var(--shadow); border-color: var(--accent); }
-.card-name { font-size: 14.5px; font-weight: 700; letter-spacing: -0.2px; }
+.card-name { font-size: 14.5px; font-weight: 700; letter-spacing: -0.2px; position: relative; z-index: 2; }
 .card-pwd {
     font-size: 12px; color: var(--text-muted); font-family: Consolas, monospace;
-    background: rgba(148, 163, 184, 0.12); padding: 3px 10px; border-radius: 999px;
+    background: rgba(148, 163, 184, 0.14); padding: 3.5px 11px; border-radius: 999px;
+    border: 1px solid transparent; position: relative; z-index: 2;
+}
+button.card-pwd.is-copyable-pwd {
+    font-weight: 600; cursor: pointer;
+    transition: all 0.18s cubic-bezier(0.16, 1, 0.3, 1);
+}
+button.card-pwd.is-copyable-pwd:hover {
+    background: rgba(37, 99, 235, 0.12);
+    border-color: rgba(37, 99, 235, 0.32);
+    color: var(--accent);
+    transform: scale(1.04);
+    opacity: 1;
+}
+button.card-pwd.is-copyable-pwd.is-copied {
+    background: rgba(34, 197, 94, 0.16);
+    border-color: rgba(34, 197, 94, 0.42);
+    color: #16a34a;
+}
+body.dark-mode button.card-pwd.is-copyable-pwd.is-copied {
+    color: #4ade80;
 }
 .card-tag {
     position: absolute; top: -9px; right: 8px;
@@ -509,17 +594,131 @@ body.pwd-fx-none .compact-card::after { animation: none !important; }
 .success-box { background: rgba(52,199,89,0.1); border-left: 3px solid #34C759; }
 .warning-box { background: rgba(255,45,85,0.1); border-left: 3px solid #FF2D55; }
 
-.toast { position: fixed; top: 30px; left: 50%; transform: translateX(-50%) scale(0.9); background: var(--text-color); color: var(--glass-bg); padding: 12px 28px; border-radius: 30px; font-size: 14px; font-weight: 600; z-index: 10000; opacity: 0; visibility: hidden; transition: 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275); }
-.toast.show { opacity: 1; visibility: visible; transform: translateX(-50%) scale(1); }
+/* 灵动岛风（Dynamic Island）轻提示 */
+.toast {
+    position: fixed; top: 24px; left: 50%;
+    transform: translateX(-50%) translateY(-14px) scale(0.86);
+    background: rgba(15, 23, 42, 0.90);
+    backdrop-filter: blur(20px) saturate(180%); -webkit-backdrop-filter: blur(20px) saturate(180%);
+    color: #f8fafc;
+    padding: 11px 24px;
+    border-radius: 999px;
+    border: 1px solid rgba(255, 255, 255, 0.18);
+    box-shadow: 0 14px 36px rgba(15, 23, 42, 0.30), inset 0 1px 0 rgba(255, 255, 255, 0.16);
+    font-size: 13.5px; font-weight: 600; letter-spacing: 0.1px;
+    z-index: 10000; opacity: 0; visibility: hidden;
+    transition: transform 0.36s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.24s ease, visibility 0.24s ease;
+}
+.toast.show {
+    opacity: 1; visibility: visible;
+    transform: translateX(-50%) translateY(0) scale(1);
+}
 
-.wifi-modal, .feedback-modal { position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; background: rgba(0,0,0,0.65); backdrop-filter: blur(8px); display: none; align-items: center; justify-content: center; z-index: 9999; }
-.wifi-modal-content, .feedback-modal-content { background: var(--glass-card); padding: 30px; border-radius: 20px; text-align: center; position: relative; border: 1px solid var(--glass-border); box-shadow: 0 20px 50px rgba(0,0,0,0.25); }
+/* 高清扫码海报卡弹窗 */
+.wifi-modal, .feedback-modal {
+    position: fixed; top: 0; left: 0; width: 100vw; height: 100vh;
+    background: rgba(15, 23, 42, 0.56);
+    backdrop-filter: blur(12px) saturate(140%); -webkit-backdrop-filter: blur(12px) saturate(140%);
+    display: none; align-items: center; justify-content: center; z-index: 9999;
+}
+.wifi-modal-content, .feedback-modal-content {
+    background: rgba(255, 255, 255, 0.94);
+    backdrop-filter: blur(24px); -webkit-backdrop-filter: blur(24px);
+    padding: 26px 28px 24px; border-radius: 24px; text-align: center; position: relative;
+    border: 1px solid rgba(255, 255, 255, 0.78);
+    box-shadow: 0 26px 68px rgba(15, 23, 42, 0.32), inset 0 1px 0 #ffffff;
+}
+body.dark-mode .wifi-modal-content,
+body.dark-mode .feedback-modal-content {
+    background: rgba(22, 27, 34, 0.92);
+    border-color: rgba(255, 255, 255, 0.14);
+    box-shadow: 0 28px 70px rgba(0, 0, 0, 0.65), inset 0 1px 0 rgba(255, 255, 255, 0.10);
+}
+.wifi-modal .wifi-modal-content {
+    transform: scale(0.92) translateY(10px);
+    opacity: 0;
+    transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.22s ease, background 0.3s ease, border-color 0.3s ease;
+}
+.wifi-modal.is-open .wifi-modal-content {
+    transform: scale(1) translateY(0);
+    opacity: 1;
+}
+/* 弹窗处于 Shadowrocket 模式时同步切换为淡蓝色冰川海报主题 */
+.wifi-modal-content.is-sr-theme {
+    background: linear-gradient(155deg, rgba(224, 242, 254, 0.96) 0%, rgba(219, 234, 254, 0.94) 55%, rgba(224, 231, 255, 0.96) 100%);
+    border-color: rgba(56, 189, 248, 0.65);
+}
+body.dark-mode .wifi-modal-content.is-sr-theme {
+    background: linear-gradient(155deg, rgba(12, 46, 84, 0.94) 0%, rgba(23, 37, 84, 0.92) 100%);
+    border-color: rgba(56, 189, 248, 0.48);
+}
+.modal-poster-head {
+    display: flex; align-items: center; justify-content: center; margin-bottom: 10px;
+}
+.modal-poster-badge {
+    display: inline-flex; align-items: center; gap: 5px;
+    padding: 4px 12px; border-radius: 999px;
+    font-size: 12px; font-weight: 700;
+    color: var(--accent); background: rgba(37, 99, 235, 0.11);
+    border: 1px solid rgba(37, 99, 235, 0.24);
+}
+.modal-poster-badge.is-sr {
+    color: #0284c7;
+    background: rgba(14, 165, 233, 0.16);
+    border-color: rgba(14, 165, 233, 0.38);
+}
+body.dark-mode .modal-poster-badge.is-sr {
+    color: #38bdf8;
+    background: rgba(14, 165, 233, 0.22);
+}
 .feedback-modal-content { width: 420px; text-align: left; }
-.wifi-modal-close { position: absolute; top: 15px; right: 20px; font-size: 26px; color: var(--text-muted); cursor: pointer; transition: 0.2s; }
-.wifi-modal-close:hover { color: #FF2D55; transform: scale(1.1); }
-.modal-qr-box { width: 320px; height: 320px; background: #fff; border-radius: 12px; padding: 10px; margin: 10px auto 0; }
-.modal-qr-box img { width: 100%; height: 100%; object-fit: contain; }
-.modal-title { margin-top: 16px; font-size: 15px; font-weight: 600; }
+.wifi-modal-close {
+    position: absolute; top: 14px; right: 16px; width: 30px; height: 30px; border-radius: 50%;
+    display: inline-flex; align-items: center; justify-content: center;
+    font-size: 22px; line-height: 1; color: var(--text-muted); cursor: pointer; transition: 0.2s;
+}
+.wifi-modal-close:hover { color: #f43f5e; background: rgba(244, 63, 94, 0.10); transform: scale(1.08); }
+.modal-qr-box {
+    width: 310px; height: 310px; background: #ffffff; border-radius: 18px;
+    padding: 16px; margin: 4px auto 0; position: relative; overflow: hidden;
+    box-shadow: 0 8px 26px rgba(15, 23, 42, 0.08), inset 0 0 0 1px rgba(15, 23, 42, 0.06);
+}
+.modal-qr-box img { width: 100%; height: 100%; object-fit: contain; display: block; }
+.modal-title { margin-top: 14px; font-size: 15px; font-weight: 600; }
+.modal-main-name { font-size: 16.5px; font-weight: 800; color: var(--text-color); letter-spacing: -0.2px; }
+.modal-sub-pwd {
+    font-size: 12.5px; color: var(--text-muted); margin-top: 5px;
+    font-family: Consolas, monospace;
+}
+.modal-sub-pwd span {
+    font-weight: 700; color: var(--accent);
+    background: rgba(37, 99, 235, 0.10); padding: 2px 8px; border-radius: 6px;
+}
+.modal-actions {
+    display: flex; align-items: center; justify-content: center; gap: 8px; flex-wrap: wrap;
+    margin-top: 16px; padding-top: 14px; border-top: 1px dashed var(--glass-border);
+}
+.modal-action-btn {
+    padding: 8px 14px; border-radius: 999px; font-size: 12.5px; font-weight: 700;
+    cursor: pointer; border: 1px solid var(--glass-border);
+    background: var(--glass-card); color: var(--text-color);
+    box-shadow: 0 2px 8px rgba(15, 23, 42, 0.05);
+    transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+}
+.modal-action-btn:hover {
+    transform: translateY(-1.5px);
+    border-color: var(--accent); color: var(--accent); opacity: 1;
+}
+.modal-action-btn.is-switch {
+    background: linear-gradient(135deg, #0ea5e9, #2563eb);
+    color: #ffffff; border-color: transparent;
+    box-shadow: 0 4px 14px rgba(14, 165, 233, 0.28);
+}
+.modal-action-btn.is-switch.is-sr {
+    background: linear-gradient(135deg, #4f46e5, #3730a3);
+    box-shadow: 0 4px 14px rgba(79, 70, 229, 0.28);
+}
+.modal-action-btn.is-switch:hover { color: #ffffff; filter: brightness(1.06); }
 
 /* ================= 💡 问号使用说明自适应大图弹窗 ================= */
 .auto-modal {
@@ -681,6 +880,13 @@ body.dark-mode .result-highlight { color: #f85149; }
 
 /* ================== 语义化按钮重置（div/span → button 后保持原有视觉） ================== */
 button.mini-btn { color: var(--text-color); font-family: inherit; }
+button.card-pwd.is-copyable-pwd {
+    padding: 3.5px 11px;
+    font-size: 12px;
+    color: var(--text-muted);
+    background: rgba(148, 163, 184, 0.14);
+    border-radius: 999px;
+}
 .header-tools button.theme-toggle,
 .header-tools button.feedback-btn { color: #fff; font-family: inherit; }
 button.logo-box,
@@ -937,47 +1143,191 @@ body.dark-mode .cms-vis-switch.is-on .cms-vis-label { color: #3fb950; }
         box-shadow: 0 0 0 6px rgba(239, 68, 68, 0), 0 0 14px rgba(239, 68, 68, 1);
     }
 }
-.proxy-copy-btn {
-    position: absolute;
-    top: 10px;
-    right: 10px;
+/* 前置代理卡片防挡码顶部操作栏 */
+.proxy-card-topbar {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    margin-bottom: 10px;
+    position: relative;
     z-index: 6;
-    padding: 4px 10px;
-    font-size: 12px;
+}
+.proxy-client-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 3px 9px;
+    border-radius: 999px;
+    font-size: 11px;
+    font-weight: 700;
+    color: #334155;
+    background: rgba(148, 163, 184, 0.16);
+    border: 1px solid rgba(148, 163, 184, 0.26);
+    transition: all 0.25s ease;
+}
+body.dark-mode .proxy-client-pill {
+    color: #cbd5e1;
+    background: rgba(148, 163, 184, 0.14);
+    border-color: rgba(148, 163, 184, 0.22);
+}
+.proxy-client-pill.is-sr {
+    color: #0369a1;
+    background: rgba(14, 165, 233, 0.18);
+    border-color: rgba(56, 189, 248, 0.45);
+    box-shadow: 0 2px 8px rgba(14, 165, 233, 0.14);
+}
+body.dark-mode .proxy-client-pill.is-sr {
+    color: #7dd3fc;
+    background: rgba(14, 165, 233, 0.24);
+    border-color: rgba(56, 189, 248, 0.45);
+}
+.proxy-topbar-actions {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+}
+.card-help-btn.is-inline {
+    position: static;
+    width: 23px;
+    height: 23px;
+}
+.proxy-copy-btn {
+    position: static;
+    padding: 3.5px 10px;
+    font-size: 11.5px;
     font-weight: 700;
     border-radius: 999px;
-    border: 1px solid rgba(16, 185, 129, 0.45);
-    background: rgba(16, 185, 129, 0.14);
+    border: 1px solid rgba(16, 185, 129, 0.42);
+    background: rgba(16, 185, 129, 0.13);
     color: #059669;
     cursor: pointer;
-    backdrop-filter: blur(6px);
-    -webkit-backdrop-filter: blur(6px);
     transition: all 0.2s ease;
 }
 body.dark-mode .proxy-copy-btn {
     color: #34d399;
-    background: rgba(16, 185, 129, 0.2);
+    background: rgba(16, 185, 129, 0.20);
     border-color: rgba(52, 211, 153, 0.45);
 }
 .proxy-copy-btn:hover {
     background: #10b981;
     color: #fff;
     transform: translateY(-1px);
+    opacity: 1;
 }
+
+/* 二维码区四角微扫描取景框装饰 */
+.qr-viewfinder-box {
+    position: relative;
+    padding: 11px;
+    background-color: #ffffff;
+    background-image:
+        linear-gradient(to right, rgba(37, 99, 235, 0.28) 2px, transparent 2px),
+        linear-gradient(to bottom, rgba(37, 99, 235, 0.28) 2px, transparent 2px),
+        linear-gradient(to left, rgba(37, 99, 235, 0.28) 2px, transparent 2px),
+        linear-gradient(to bottom, rgba(37, 99, 235, 0.28) 2px, transparent 2px),
+        linear-gradient(to right, rgba(37, 99, 235, 0.28) 2px, transparent 2px),
+        linear-gradient(to top, rgba(37, 99, 235, 0.28) 2px, transparent 2px),
+        linear-gradient(to left, rgba(37, 99, 235, 0.28) 2px, transparent 2px),
+        linear-gradient(to top, rgba(37, 99, 235, 0.28) 2px, transparent 2px);
+    background-size: 11px 11px;
+    background-position:
+        6px 6px, 6px 6px,
+        calc(100% - 6px) 6px, calc(100% - 6px) 6px,
+        6px calc(100% - 6px), 6px calc(100% - 6px),
+        calc(100% - 6px) calc(100% - 6px), calc(100% - 6px) calc(100% - 6px);
+    background-repeat: no-repeat;
+}
+.proxy-card.is-sr-active .qr-viewfinder-box,
+.wifi-modal-content.is-sr-theme .qr-viewfinder-box {
+    box-shadow: inset 0 0 0 1.5px rgba(56, 189, 248, 0.35), 0 6px 18px rgba(14, 165, 233, 0.10);
+}
+
+/* 前置代理卡片底部胶囊化信息区 */
 .proxy-meta {
     width: 100%;
-    padding: 6px 10px 0;
+    padding: 8px 6px 0;
     font-size: 11.5px;
-    line-height: 1.55;
+    line-height: 1.5;
     color: var(--text-muted);
     text-align: center;
     border-top: 1px dashed var(--glass-border);
     margin-top: 4px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 5px;
+}
+.proxy-status-capsule-row {
+    display: flex;
+    justify-content: center;
+    width: 100%;
+}
+.proxy-status-capsule {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    max-width: 100%;
+    padding: 2.5px 10px;
+    border-radius: 999px;
+    font-size: 11px;
+    font-weight: 700;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+.proxy-status-capsule.is-up {
+    color: #059669;
+    background: rgba(16, 185, 129, 0.13);
+    border: 1px solid rgba(16, 185, 129, 0.28);
+}
+body.dark-mode .proxy-status-capsule.is-up {
+    color: #34d399;
+    background: rgba(16, 185, 129, 0.18);
+}
+.proxy-status-capsule.is-slow {
+    color: #d97706;
+    background: rgba(245, 158, 11, 0.14);
+    border: 1px solid rgba(245, 158, 11, 0.32);
+}
+body.dark-mode .proxy-status-capsule.is-slow {
+    color: #fbbf24;
+}
+.proxy-status-capsule.is-down {
+    color: #dc2626;
+    background: rgba(239, 68, 68, 0.14);
+    border: 1px solid rgba(239, 68, 68, 0.30);
+}
+body.dark-mode .proxy-status-capsule.is-down {
+    color: #f87171;
+}
+.proxy-status-capsule.is-unknown,
+.proxy-status-capsule.is-expired {
+    color: var(--text-muted);
+    background: rgba(148, 163, 184, 0.13);
+    border: 1px solid rgba(148, 163, 184, 0.22);
+}
+.proxy-meta-foot {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 2px;
+    width: 100%;
+}
+.proxy-meta-chip {
+    font-size: 11px;
+    color: var(--text-muted);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    max-width: 100%;
 }
 .proxy-meta-line {
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
+    max-width: 100%;
 }
 .proxy-meta-up {
     color: #059669;
@@ -1069,44 +1419,205 @@ body.light-mode .proxy-card.is-unavailable .proxy-meta {
     color: #1e293b;
 }
 
-/* 前置代理卡片：右下角 Shadowrocket 立体卷页折角 & 二维码 3D 翻页动画 */
+/* ================== 前置代理卡片：Shadowrocket 淡蓝色主题 + 仿真卷页角标 + 左下角纸张撕开翻页特效 ================== */
 .proxy-card.has-sr-qr {
-    padding-bottom: 18px;
+    padding-bottom: 20px;
 }
+/* 切换到 Shadowrocket 时的清爽冰川淡蓝色微变主题 */
+.proxy-card.is-sr-active {
+    background: linear-gradient(155deg, rgba(224, 242, 254, 0.94) 0%, rgba(219, 234, 254, 0.90) 54%, rgba(224, 231, 255, 0.93) 100%);
+    border-color: rgba(56, 189, 248, 0.62);
+    box-shadow: 0 12px 30px rgba(14, 165, 233, 0.14), inset 0 1px 0 rgba(255, 255, 255, 0.92);
+}
+.proxy-card.is-sr-active:hover {
+    border-color: #0284c7;
+    box-shadow: 0 16px 36px rgba(14, 165, 233, 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.95);
+}
+body.dark-mode .proxy-card.is-sr-active {
+    background: linear-gradient(155deg, rgba(12, 46, 84, 0.88) 0%, rgba(23, 37, 84, 0.86) 100%);
+    border-color: rgba(56, 189, 248, 0.46);
+    box-shadow: 0 14px 34px rgba(14, 165, 233, 0.22), inset 0 1px 0 rgba(125, 211, 252, 0.16);
+}
+.proxy-card.is-sr-active .proxy-title-text {
+    color: #0369a1;
+}
+body.dark-mode .proxy-card.is-sr-active .proxy-title-text {
+    color: #7dd3fc;
+}
+
 .proxy-card .wifi-qr-box {
     position: relative;
-    transform-style: preserve-3d;
+    overflow: hidden;
 }
-.proxy-card .wifi-qr-box.is-flipping {
-    animation: proxyQrFlip 0.28s cubic-bezier(0.4, 0, 0.2, 1);
+
+/* 【页面的纸张从左下角撕开】物理揭页动画层（整张卡片纸面 + 二维码双层同步从左下角掀起撕向右上角） */
+.proxy-card.is-peel-settling {
+    animation: cardPeelSettle 0.68s cubic-bezier(0.22, 1, 0.36, 1);
 }
-@keyframes proxyQrFlip {
-    0%   { transform: perspective(720px) rotateY(0deg) scale(1); opacity: 1; }
-    48%  { transform: perspective(720px) rotateY(88deg) scale(0.95); opacity: 0.55; }
-    52%  { transform: perspective(720px) rotateY(-88deg) scale(0.95); opacity: 0.55; }
-    100% { transform: perspective(720px) rotateY(0deg) scale(1); opacity: 1; }
+@keyframes cardPeelSettle {
+    0%   { transform: scale(1); }
+    24%  { transform: scale(0.988) rotate(-0.35deg); }
+    68%  { transform: scale(1.012) rotate(0.2deg); }
+    100% { transform: scale(1) rotate(0deg); }
 }
-.proxy-sr-badge {
+
+.card-sheet-peel-overlay {
     position: absolute;
-    top: 7px;
-    left: 7px;
-    z-index: 4;
-    padding: 2px 8px;
-    border-radius: 999px;
-    font-size: 10.5px;
-    font-weight: 700;
-    letter-spacing: 0.2px;
-    color: #ffffff;
-    background: linear-gradient(135deg, #2563eb, #4f46e5);
-    box-shadow: 0 3px 10px rgba(37, 99, 235, 0.32);
+    inset: 0;
+    z-index: 14;
     pointer-events: none;
+    overflow: hidden;
+    border-radius: inherit;
 }
+.card-sheet-peel-old {
+    position: absolute;
+    inset: 0;
+    will-change: clip-path;
+    animation: qrPeelTearOld 0.68s cubic-bezier(0.25, 0.9, 0.3, 1) forwards;
+}
+.card-sheet-peel-old.is-from-default {
+    background: linear-gradient(155deg, rgba(255, 255, 255, 0.88) 0%, rgba(248, 250, 252, 0.85) 100%);
+}
+body.dark-mode .card-sheet-peel-old.is-from-default {
+    background: linear-gradient(155deg, rgba(22, 27, 34, 0.88) 0%, rgba(15, 23, 42, 0.85) 100%);
+}
+.card-sheet-peel-old.is-from-sr {
+    background: linear-gradient(155deg, rgba(224, 242, 254, 0.92) 0%, rgba(219, 234, 254, 0.88) 100%);
+}
+body.dark-mode .card-sheet-peel-old.is-from-sr {
+    background: linear-gradient(155deg, rgba(12, 46, 84, 0.88) 0%, rgba(23, 37, 84, 0.86) 100%);
+}
+.card-sheet-peel-flap {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    will-change: transform, opacity;
+    animation: qrPeelCurlSweep 0.68s cubic-bezier(0.25, 0.9, 0.3, 1) forwards;
+}
+.card-sheet-peel-flap::before {
+    content: '';
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: 44px;
+    height: 185%;
+    border-radius: 10px;
+    transform: translate(-50%, -50%) rotate(-45deg);
+    background: linear-gradient(90deg,
+        rgba(148, 163, 184, 0.38) 0%,
+        rgba(226, 232, 240, 0.95) 20%,
+        #ffffff 52%,
+        rgba(241, 245, 249, 0.98) 78%,
+        rgba(148, 163, 184, 0.78) 100%);
+    box-shadow:
+        -18px 0 28px rgba(15, 23, 42, 0.26),
+        8px 0 16px rgba(15, 23, 42, 0.14);
+}
+body.dark-mode .card-sheet-peel-flap::before {
+    background: linear-gradient(90deg,
+        rgba(15, 23, 42, 0.65) 0%,
+        rgba(71, 85, 105, 0.96) 24%,
+        rgba(148, 163, 184, 0.98) 54%,
+        rgba(51, 65, 85, 0.95) 82%,
+        rgba(15, 23, 42, 0.85) 100%);
+    box-shadow:
+        -20px 0 32px rgba(0, 0, 0, 0.55),
+        8px 0 18px rgba(0, 0, 0, 0.35);
+}
+
+.qr-peel-overlay {
+    position: absolute;
+    inset: 0;
+    z-index: 16;
+    pointer-events: none;
+    overflow: hidden;
+    border-radius: inherit;
+}
+.qr-peel-old {
+    position: absolute;
+    inset: 0;
+    background: #ffffff;
+    padding: inherit;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    will-change: clip-path;
+    animation: qrPeelTearOld 0.68s cubic-bezier(0.25, 0.9, 0.3, 1) forwards;
+}
+.qr-peel-old img {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    display: block;
+}
+/* 5 顶点精确同构裁剪：从左下角 (0%,100%) 沿 45° 斜线向右上角 (100%,0%) 剥离撕走 */
+@keyframes qrPeelTearOld {
+    0% {
+        clip-path: polygon(0% 0%, 100% 0%, 100% 100%, 0% 100%, 0% 100%);
+    }
+    14% {
+        clip-path: polygon(0% 0%, 100% 0%, 100% 100%, 26% 100%, 0% 74%);
+    }
+    52% {
+        clip-path: polygon(0% 0%, 100% 0%, 100% 100%, 100% 100%, 0% 0%);
+    }
+    100% {
+        clip-path: polygon(100% 0%, 100% 0%, 100% 0%, 100% 0%, 100% 0%);
+    }
+}
+/* 紧贴撕开折痕同步从左下角 (0%,100%) 滚向右上角 (100%,0%) 的等比轨道 + 立体弧形卷起纸背 */
+.qr-peel-flap {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    will-change: transform, opacity;
+    animation: qrPeelCurlSweep 0.68s cubic-bezier(0.25, 0.9, 0.3, 1) forwards;
+}
+.qr-peel-flap::before {
+    content: '';
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: 36px;
+    height: 170%;
+    border-radius: 8px;
+    transform: translate(-50%, -50%) rotate(-45deg);
+    background: linear-gradient(90deg,
+        rgba(148, 163, 184, 0.42) 0%,
+        rgba(241, 245, 249, 0.97) 22%,
+        #ffffff 52%,
+        rgba(226, 232, 240, 0.97) 80%,
+        rgba(148, 163, 184, 0.78) 100%);
+    box-shadow:
+        -15px 0 24px rgba(15, 23, 42, 0.28),
+        6px 0 14px rgba(15, 23, 42, 0.16);
+}
+@keyframes qrPeelCurlSweep {
+    0% {
+        transform: translate3d(-52%, 52%, 0);
+        opacity: 0.92;
+    }
+    14% {
+        transform: translate3d(-38%, 38%, 0);
+        opacity: 1;
+    }
+    52% {
+        transform: translate3d(0%, 0%, 0);
+        opacity: 1;
+    }
+    100% {
+        transform: translate3d(54%, -54%, 0);
+        opacity: 0;
+    }
+}
+
+/* 右下角高仿真 SVG 弧形卷页折角按钮 */
 .proxy-sr-corner {
     position: absolute;
     right: 0;
     bottom: 0;
-    width: 72px;
-    height: 72px;
+    width: 78px;
+    height: 78px;
     padding: 0;
     border: none;
     background: transparent;
@@ -1114,45 +1625,40 @@ body.light-mode .proxy-card.is-unavailable .proxy-meta {
     cursor: pointer;
     z-index: 8;
     user-select: none;
-    clip-path: polygon(100% 6%, 40% 40%, 6% 100%, 100% 100%);
+    overflow: hidden;
+    clip-path: polygon(100% 3%, 35% 35%, 3% 100%, 100% 100%);
     transform-origin: bottom right;
-    transition: transform 0.24s cubic-bezier(0.16, 1, 0.3, 1), filter 0.22s ease;
-    filter: drop-shadow(-2px -2px 4px rgba(15, 23, 42, 0.18));
+    transition: transform 0.26s cubic-bezier(0.22, 1, 0.36, 1), filter 0.22s ease;
+    filter: drop-shadow(-2px -2px 5px rgba(15, 23, 42, 0.20));
 }
 .proxy-sr-corner:hover {
-    transform: scale(1.07);
+    transform: scale(1.09);
     opacity: 1;
-    filter: drop-shadow(-3px -3px 6px rgba(37, 99, 235, 0.30)) brightness(1.05);
+    filter: drop-shadow(-4px -4px 8px rgba(37, 99, 235, 0.32)) brightness(1.04);
 }
 .proxy-sr-corner:active {
-    transform: scale(0.98);
+    transform: scale(0.97);
 }
 .proxy-card.is-unavailable .proxy-sr-corner {
     display: none !important;
 }
-.proxy-sr-corner-bg {
+.proxy-peel-svg {
     position: absolute;
     inset: 0;
-    clip-path: polygon(100% 8%, 8% 100%, 100% 100%);
-    background: linear-gradient(135deg, #38bdf8 0%, #2563eb 52%, #4f46e5 100%);
-    transition: background 0.25s ease;
+    width: 100%;
+    height: 100%;
+    display: block;
+    pointer-events: none;
 }
-.proxy-card.is-sr-active .proxy-sr-corner-bg {
-    background: linear-gradient(135deg, #a855f7 0%, #7c3aed 50%, #4338ca 100%);
-}
-.proxy-sr-corner-curl {
-    position: absolute;
-    inset: 0;
-    clip-path: polygon(100% 8%, 8% 100%, 42% 42%);
-    background: linear-gradient(135deg, rgba(255, 255, 255, 0.98) 0%, rgba(226, 232, 240, 0.92) 58%, rgba(148, 163, 184, 0.80) 100%);
-}
-body.dark-mode .proxy-sr-corner-curl {
-    background: linear-gradient(135deg, rgba(100, 116, 139, 0.96) 0%, rgba(51, 65, 85, 0.94) 60%, rgba(15, 23, 42, 0.90) 100%);
+.proxy-peel-svg .peel-curl-flap {
+    filter: drop-shadow(-1.5px -1.5px 2.5px rgba(15, 23, 42, 0.16));
+    transition: transform 0.26s cubic-bezier(0.22, 1, 0.36, 1);
+    transform-origin: bottom right;
 }
 .proxy-sr-corner-label {
     position: absolute;
-    left: 66%;
-    top: 66%;
+    left: 67%;
+    top: 67%;
     transform: translate(-50%, -50%) rotate(-45deg);
     font-size: 8.5px;
     font-weight: 800;
@@ -1160,16 +1666,90 @@ body.dark-mode .proxy-sr-corner-curl {
     line-height: 1;
     color: #ffffff;
     white-space: nowrap;
-    text-shadow: 0 1px 2px rgba(15, 23, 42, 0.42);
+    text-shadow: 0 1px 2.5px rgba(15, 23, 42, 0.45);
     pointer-events: none;
 }
+/* 切换到 Shadowrocket 后右下角显示较短的「Egern」，字号舒展醒目 */
+.proxy-sr-corner-label.is-short {
+    font-size: 10px;
+    letter-spacing: 0.35px;
+}
+
+/* ================== 首屏微光骨架屏（Skeleton）与交错浮现入场动画 ================== */
+.card-fade-in {
+    animation: cardStaggerIn 0.42s cubic-bezier(0.22, 1, 0.36, 1) var(--stagger-delay, 0ms) both;
+}
+@keyframes cardStaggerIn {
+    from {
+        opacity: 0;
+        transform: translateY(12px) scale(0.985);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+    }
+}
+.skeleton-card {
+    pointer-events: none;
+    cursor: default;
+    overflow: hidden;
+    position: relative;
+}
+.skeleton-card::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(105deg,
+        transparent 25%,
+        rgba(255, 255, 255, 0.55) 50%,
+        transparent 75%);
+    transform: translateX(-100%);
+    animation: skeletonShimmer 1.5s ease-in-out infinite;
+    z-index: 3;
+}
+body.dark-mode .skeleton-card::before {
+    background: linear-gradient(105deg,
+        transparent 25%,
+        rgba(255, 255, 255, 0.09) 50%,
+        transparent 75%);
+}
+@keyframes skeletonShimmer {
+    100% { transform: translateX(100%); }
+}
+.sk-bar {
+    width: 100%; height: 22px; border-radius: 999px; margin-bottom: 10px;
+    background: rgba(148, 163, 184, 0.16);
+}
+.sk-qr {
+    width: 100%; aspect-ratio: 1; border-radius: 12px; margin-bottom: 10px;
+    background: rgba(148, 163, 184, 0.15);
+}
+.sk-line {
+    height: 14px; border-radius: 6px; margin: 4px auto;
+    background: rgba(148, 163, 184, 0.18);
+}
+.sk-pill {
+    height: 20px; border-radius: 999px; margin: 4px auto 0;
+    background: rgba(148, 163, 184, 0.14);
+}
+.sk-w50 { width: 50%; }
+.sk-w55 { width: 55%; }
+.sk-w60 { width: 60%; }
+.sk-w65 { width: 65%; }
+.sk-w70 { width: 70%; }
+.sk-w75 { width: 75%; }
+.sk-w80 { width: 80%; }
+
 @media (max-width: 480px) {
     .proxy-sr-corner {
-        width: 60px;
-        height: 60px;
+        width: 64px;
+        height: 64px;
     }
     .proxy-sr-corner-label {
         font-size: 7.5px;
+    }
+    .proxy-sr-corner-label.is-short {
+        font-size: 8.8px;
     }
 }
 
@@ -1672,9 +2252,6 @@ body.light-mode .net-test-card {
 .wifi-section-header {
     margin-bottom: 10px;
 }
-.proxy-card.has-help .proxy-copy-btn {
-    right: 38px;
-}
 .proxy-card .card-help-btn,
 .wifi-card .card-help-btn,
 .net-test-card .card-help-btn {
@@ -2010,4 +2587,315 @@ body.light-mode .net-test-card {
 .cms-item.is-drag-over {
     border-color: #007AFF !important;
     box-shadow: 0 0 0 2px rgba(0, 122, 255, 0.28) !important;
+}
+
+/* ==========================================================================
+   ✨ 全站高互动性 & 沉浸式微动效引擎（Apple / Linear 级交互手感）
+   ========================================================================== */
+
+/* 1. 顶栏蓝色极光呼吸流淌 + Logo 悬浮脉冲光环 + 可点击快捷徽章 */
+.header {
+    background-size: 135% 135%;
+    animation: headerAuroraBreathe 11s ease-in-out infinite alternate;
+}
+@keyframes headerAuroraBreathe {
+    0%   { background-position: 0% 50%; }
+    100% { background-position: 100% 50%; }
+}
+.logo-box {
+    position: relative;
+}
+.logo-box::after {
+    content: '';
+    position: absolute;
+    inset: -4px;
+    border-radius: 20px;
+    border: 1.5px solid rgba(125, 211, 252, 0);
+    pointer-events: none;
+    transition: all 0.32s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.logo-box:hover {
+    transform: translateY(-2px) scale(1.08) rotate(-3deg);
+    box-shadow: inset 0 1px 0 #ffffff, 0 12px 28px rgba(56, 189, 248, 0.38);
+}
+.logo-box:hover::after {
+    inset: -6px;
+    border-color: rgba(125, 211, 252, 0.68);
+    box-shadow: 0 0 18px rgba(56, 189, 248, 0.42);
+}
+button.header-badge.is-clickable {
+    cursor: pointer;
+    font-family: inherit;
+    color: rgba(241, 245, 249, 0.95);
+    transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), background 0.22s ease, border-color 0.22s ease, box-shadow 0.22s ease;
+}
+button.header-badge.is-clickable:hover {
+    transform: translateY(-2px) scale(1.04);
+    background: rgba(255, 255, 255, 0.24);
+    border-color: rgba(125, 211, 252, 0.72);
+    color: #ffffff;
+    box-shadow: 0 6px 16px rgba(14, 165, 233, 0.30);
+    opacity: 1;
+}
+button.header-badge.is-clickable:active {
+    transform: translateY(0) scale(0.97);
+}
+
+/* 2. 卡片 3D 物理微倾斜透视 + 斜向水晶镜面光泽 + 悬停行动引导微标 */
+.compact-card,
+.wifi-card,
+.net-test-card {
+    transform-style: preserve-3d;
+    will-change: transform, box-shadow;
+}
+body:not(.no-card-hover) .compact-card.is-tilting,
+body:not(.no-card-hover) .wifi-card.is-tilting,
+body:not(.no-card-hover) .net-test-card.is-tilting {
+    transform: perspective(920px) translateY(-6px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg)) scale(1.015);
+    transition: box-shadow 0.22s ease, border-color 0.22s ease, background 0.28s ease;
+}
+.compact-hover-hint {
+    font-size: 10.5px;
+    font-weight: 700;
+    color: var(--accent);
+    opacity: 0;
+    max-height: 0;
+    overflow: hidden;
+    transform: translateY(4px);
+    transition: opacity 0.22s ease, transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), max-height 0.22s ease;
+    pointer-events: none;
+}
+.compact-card:hover .compact-hover-hint {
+    opacity: 0.92;
+    max-height: 18px;
+    transform: translateY(0);
+}
+
+/* 3. 二维码框悬停「极光微扫描线 + 四角取景聚焦 + 底部悬浮放大胶囊」 */
+.wifi-card .qr-viewfinder-box,
+.qr-box.qr-viewfinder-box {
+    transition: transform 0.26s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.26s ease, background-position 0.26s ease;
+}
+.wifi-card:hover .qr-viewfinder-box,
+.qr-box.qr-viewfinder-box:hover {
+    box-shadow: inset 0 0 0 1.5px rgba(37, 99, 235, 0.34), 0 8px 22px rgba(37, 99, 235, 0.12);
+    background-position:
+        4px 4px, 4px 4px,
+        calc(100% - 4px) 4px, calc(100% - 4px) 4px,
+        4px calc(100% - 4px), 4px calc(100% - 4px),
+        calc(100% - 4px) calc(100% - 4px), calc(100% - 4px) calc(100% - 4px);
+}
+.qr-scan-beam {
+    position: absolute;
+    left: 6%;
+    right: 6%;
+    top: 4%;
+    height: 2px;
+    border-radius: 999px;
+    background: linear-gradient(90deg, transparent 0%, rgba(56, 189, 248, 0.85) 25%, #2563eb 50%, rgba(56, 189, 248, 0.85) 75%, transparent 100%);
+    box-shadow: 0 0 12px rgba(37, 99, 235, 0.55), 0 4px 14px rgba(56, 189, 248, 0.38);
+    opacity: 0;
+    pointer-events: none;
+    z-index: 5;
+}
+.wifi-card:not(.is-unavailable):hover .qr-scan-beam {
+    animation: qrLaserSweepOnce 1.05s cubic-bezier(0.22, 1, 0.36, 1) 1 forwards;
+}
+@keyframes qrLaserSweepOnce {
+    0%   { top: 6%; opacity: 0; }
+    16%  { opacity: 0.92; }
+    82%  { opacity: 0.78; }
+    100% { top: 92%; opacity: 0; }
+}
+.qr-hover-cta {
+    position: absolute;
+    left: 50%;
+    bottom: 8px;
+    transform: translate(-50%, 8px) scale(0.92);
+    padding: 3.5px 11px;
+    border-radius: 999px;
+    background: rgba(15, 23, 42, 0.82);
+    backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+    color: #ffffff;
+    font-size: 11px;
+    font-weight: 700;
+    white-space: nowrap;
+    box-shadow: 0 4px 14px rgba(15, 23, 42, 0.24);
+    border: 1px solid rgba(255, 255, 255, 0.22);
+    opacity: 0;
+    pointer-events: none;
+    z-index: 6;
+    transition: opacity 0.22s ease, transform 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.wifi-card:not(.is-unavailable):hover .qr-hover-cta,
+.qr-box:hover .qr-hover-cta {
+    opacity: 1;
+    transform: translate(-50%, 0) scale(1);
+}
+
+/* 4. 右下角仿真卷页折角「微风呼吸招手」动效（让人一眼发现右下角可点开撕页） */
+.proxy-card:not(:hover) .proxy-sr-corner {
+    animation: peelCornerBreathe 3.4s ease-in-out infinite;
+}
+@keyframes peelCornerBreathe {
+    0%, 68%, 100% {
+        transform: scale(1);
+        filter: drop-shadow(-2px -2px 5px rgba(15, 23, 42, 0.20));
+    }
+    82% {
+        transform: scale(1.075);
+        filter: drop-shadow(-4px -4px 8px rgba(37, 99, 235, 0.34));
+    }
+}
+/* 鼠标移入整张前置代理卡片时，右下角纸页主动微微掀大迎接点击 */
+.proxy-card:hover .proxy-sr-corner {
+    transform: scale(1.06);
+}
+.proxy-card .proxy-sr-corner:hover {
+    transform: scale(1.14);
+    filter: drop-shadow(-5px -5px 10px rgba(37, 99, 235, 0.38)) brightness(1.05);
+}
+
+/* 5. 核心操作按钮「自动流光扫掠 + 弹性按压 + 点击水波涟漪光环」 */
+.company-wifi-card {
+    overflow: hidden;
+}
+.btn-primary,
+.btn-green,
+.btn-pink,
+.btn-ghost,
+.tab-btn,
+.text-link,
+.modal-action-btn,
+.theme-toggle,
+.feedback-btn {
+    position: relative;
+    overflow: hidden;
+}
+.btn-primary::before,
+.btn-green::before,
+.btn-pink::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: -75%;
+    width: 55%;
+    background: linear-gradient(105deg, transparent 0%, rgba(255, 255, 255, 0.34) 50%, transparent 100%);
+    transform: skewX(-22deg);
+    pointer-events: none;
+    animation: btnSheenIdle 4.8s ease-in-out infinite;
+}
+@keyframes btnSheenIdle {
+    0%, 72% { left: -75%; opacity: 0; }
+    76%     { opacity: 1; }
+    95%     { left: 135%; opacity: 1; }
+    100%    { left: 135%; opacity: 0; }
+}
+.btn-primary:hover {
+    transform: translateY(-2.5px) scale(1.02);
+    box-shadow: 0 10px 24px rgba(37, 99, 235, 0.38);
+    opacity: 1;
+}
+.btn-green:hover {
+    transform: translateY(-2.5px) scale(1.02);
+    box-shadow: 0 10px 24px rgba(34, 197, 94, 0.38);
+    opacity: 1;
+}
+.btn-pink:hover {
+    transform: translateY(-2.5px) scale(1.02);
+    box-shadow: 0 10px 24px rgba(244, 63, 94, 0.36);
+    opacity: 1;
+}
+button:active {
+    transform: translateY(0.5px) scale(0.97) !important;
+}
+.ui-click-ripple {
+    position: absolute;
+    border-radius: 50%;
+    background: radial-gradient(circle, rgba(255, 255, 255, 0.55) 0%, rgba(147, 197, 253, 0.28) 55%, transparent 72%);
+    transform: scale(0);
+    pointer-events: none;
+    z-index: 9;
+    animation: uiRippleExpand 0.56s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+.compact-card .ui-click-ripple,
+.wifi-card .ui-click-ripple,
+.tab-btn .ui-click-ripple,
+.btn-ghost .ui-click-ripple,
+.text-link .ui-click-ripple {
+    background: radial-gradient(circle, rgba(59, 130, 246, 0.26) 0%, rgba(56, 189, 248, 0.14) 55%, transparent 74%);
+}
+@keyframes uiRippleExpand {
+    to {
+        transform: scale(2.2);
+        opacity: 0;
+    }
+}
+
+/* 6. 标签页「方向感知视差滑入 + 内部模块错峰级联浮现」 */
+.tab-content.active.tab-slide-right {
+    animation: tabSlideFromRight 0.34s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.tab-content.active.tab-slide-left {
+    animation: tabSlideFromLeft 0.34s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+@keyframes tabSlideFromRight {
+    from { opacity: 0; transform: translate3d(18px, 4px, 0); }
+    to   { opacity: 1; transform: translate3d(0, 0, 0); }
+}
+@keyframes tabSlideFromLeft {
+    from { opacity: 0; transform: translate3d(-18px, 4px, 0); }
+    to   { opacity: 1; transform: translate3d(0, 0, 0); }
+}
+.tab-content.active .form-card,
+.tab-content.active .qr-centered-panel,
+.tab-content.active .result-box-wrap,
+.tab-content.active .net-test-section,
+.tab-content.active .batch-extra-section {
+    animation: sectionCascadeUp 0.4s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.tab-content.active .qr-centered-panel,
+.tab-content.active .result-box-wrap { animation-delay: 55ms; }
+.tab-content.active .net-test-section,
+.tab-content.active .batch-extra-section { animation-delay: 105ms; }
+@keyframes sectionCascadeUp {
+    from { opacity: 0; transform: translateY(10px); }
+    to   { opacity: 1; transform: translateY(0); }
+}
+
+/* 7. 二维码生成瞬间的「能量绽放光环」与输入框跳转聚焦脉冲 */
+.qr-box.is-pop-success {
+    animation: qrPopSuccessRing 0.55s cubic-bezier(0.22, 1, 0.36, 1);
+}
+@keyframes qrPopSuccessRing {
+    0%   { transform: scale(0.88); box-shadow: 0 0 0 0 rgba(34, 197, 94, 0.55); border-color: #22c55e; }
+    55%  { transform: scale(1.04); box-shadow: 0 0 0 12px rgba(34, 197, 94, 0); border-color: #22c55e; }
+    100% { transform: scale(1); box-shadow: 0 4px 14px rgba(15, 23, 42, 0.06); }
+}
+.result-box-wrap.is-flash-highlight {
+    animation: resultBoxGlow 0.75s ease-out;
+}
+@keyframes resultBoxGlow {
+    0%   { border-color: #3b82f6; box-shadow: 0 0 0 4px rgba(59, 130, 246, 0.22); }
+    100% { border-color: var(--glass-border); box-shadow: none; }
+}
+.input-pulse-focus {
+    animation: inputFocusPulse 0.9s ease-out;
+}
+@keyframes inputFocusPulse {
+    0%   { box-shadow: 0 0 0 0 rgba(37, 99, 235, 0.45); border-color: #2563eb; }
+    60%  { box-shadow: 0 0 0 8px rgba(37, 99, 235, 0); border-color: #2563eb; }
+    100% { box-shadow: 0 0 0 3px var(--accent-soft); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .header,
+    .proxy-card:not(:hover) .proxy-sr-corner,
+    .btn-primary::before,
+    .btn-green::before,
+    .btn-pink::before,
+    .skeleton-card::before {
+        animation: none !important;
+    }
 }
