@@ -284,7 +284,7 @@ document.addEventListener('DOMContentLoaded', () => {
     document.addEventListener('pointerdown', (ev) => {
         if (ev.button && ev.button !== 0) return;
         if (!(ev.target instanceof Element)) return;
-        if (ev.target.closest('input, textarea, select, .proxy-sr-corner, .card-pwd')) return;
+        if (ev.target.closest('input, textarea, select, .proxy-sr-corner, .proxy-corner-hit, .card-pwd')) return;
         const host = ev.target.closest('.btn-primary, .btn-green, .btn-pink, .btn-ghost, .tab-btn, .text-link, .modal-action-btn, .theme-toggle, .feedback-btn, .wifi-card');
         if (!host || host.classList.contains('skeleton-card') || host.classList.contains('is-unavailable')) return;
         const rect = host.getBoundingClientRect();
@@ -392,6 +392,9 @@ function applyTheme() {
     if(btn) btn.innerHTML = window.isNightMode ? '☀️ 日间模式' : '🌙 夜间模式';
     if(window.isNightMode) { document.body.classList.remove('light-mode'); document.body.classList.add('dark-mode'); } 
     else { document.body.classList.remove('dark-mode'); document.body.classList.add('light-mode'); }
+    if (window.OrigamiPeelEngine && typeof window.OrigamiPeelEngine.refreshAll === 'function') {
+        window.OrigamiPeelEngine.refreshAll();
+    }
 }
 
 function renderStaticCards() {
@@ -501,71 +504,712 @@ window.copyRawTextWithToast = function (str, toastMsg) {
 };
 
 /**
- * 物理纸张「从右下角翻向左上角」零闪屏翻页特效引擎（适用于二维码框与海报弹窗二维码框）
+ * ============================================================================
+ * 真实双层纸张 2D 刚体折纸物理引擎 (OrigamiPeelEngine)
+ * 物理模型：
+ *  - 底层固定是一张完整的 Shadowrocket 页面；上面贴着一张完整的 Egern 白色纸张。
+ *  - 状态 A (s = 0，Egern 在上)：仅右下角静止微卷（无任何呼吸晃动），露出底层一角 Shadowrocket，左上角平整无角。
+ *  - 点击右下角 (s: 0 -> 1)：把上面这张 Egern 纸张从右下角真实对折掀上去（含 180° 镜像反射纸背、圆柱弧面高光与悬空长阴影），
+ *    翻过左上角边缘到卡片背面；翻完后底下完整的 Shadowrocket 页面露出，右下角平整无角，角停在【左上角】（显示 Egern）。
+ *  - 点击左上角 (s: 0.85 -> 0)：把卡片后面的 Egern 纸张从左上角拉回来，一路往右下角重新铺满整张卡片，角回到右下角。
+ * ============================================================================
  */
-window.playPaperPeelOnBox = function (qrBoxEl, oldImgElOrSrc) {
-    if (!qrBoxEl || !oldImgElOrSrc) return;
-    const prevOverlay = qrBoxEl.querySelector('.qr-peel-overlay');
-    if (prevOverlay) prevOverlay.remove();
+window.OrigamiPeelEngine = (function () {
+    const mountedCards = new Set();
 
-    const overlay = document.createElement('div');
-    overlay.className = 'qr-peel-overlay';
-    overlay.setAttribute('aria-hidden', 'true');
+    /** Sutherland-Hodgman 半平面裁剪：保留 x*cosT + y*sinT - D <= 0 (keepLE=true) 或 >= 0 (keepLE=false) */
+    function clipRectHalfPlane(w, h, cosT, sinT, D, keepLE) {
+        const poly = [[0, 0], [w, 0], [w, h], [0, h]];
+        const out = [];
+        const foldPts = [];
+        const eps = 1e-5;
 
-    const oldLayer = document.createElement('div');
-    oldLayer.className = 'qr-peel-old';
-    if (typeof oldImgElOrSrc === 'string') {
-        const cloneImg = document.createElement('img');
-        cloneImg.src = oldImgElOrSrc;
-        cloneImg.alt = '';
-        cloneImg.decoding = 'sync';
-        oldLayer.appendChild(cloneImg);
-    } else if (oldImgElOrSrc instanceof Element) {
-        // 直接复用已在屏幕上完成光栅化的旧 <img> 节点，避免新建节点重解码引发闪屏
-        oldLayer.appendChild(oldImgElOrSrc);
+        const isInside = (val) => keepLE ? (val <= eps) : (val >= -eps);
+        const pushUniqueFoldPt = (pt) => {
+            for (let i = 0; i < foldPts.length; i++) {
+                if (Math.hypot(foldPts[i][0] - pt[0], foldPts[i][1] - pt[1]) < 0.5) return;
+            }
+            foldPts.push(pt);
+        };
+
+        for (let i = 0; i < poly.length; i++) {
+            const A = poly[i];
+            const B = poly[(i + 1) % poly.length];
+            const vA = A[0] * cosT + A[1] * sinT - D;
+            const vB = B[0] * cosT + B[1] * sinT - D;
+            const inA = isInside(vA);
+            const inB = isInside(vB);
+
+            if (Math.abs(vA) <= 0.05) pushUniqueFoldPt(A);
+
+            if (inA && inB) {
+                out.push(B);
+            } else if (inA && !inB) {
+                const denom = vA - vB;
+                const u = Math.abs(denom) > eps ? (vA / denom) : 0;
+                const I = [A[0] + u * (B[0] - A[0]), A[1] + u * (B[1] - A[1])];
+                out.push(I);
+                pushUniqueFoldPt(I);
+            } else if (!inA && inB) {
+                const denom = vA - vB;
+                const u = Math.abs(denom) > eps ? (vA / denom) : 0;
+                const I = [A[0] + u * (B[0] - A[0]), A[1] + u * (B[1] - A[1])];
+                out.push(I);
+                pushUniqueFoldPt(I);
+                out.push(B);
+            }
+        }
+        return { poly: out, foldPts };
     }
 
-    const flapLayer = document.createElement('div');
-    flapLayer.className = 'qr-peel-flap';
+    function polyToClipPath(pts) {
+        if (!pts || pts.length < 3) return 'polygon(0px 0px, 0px 0px, 0px 0px)';
+        return 'polygon(' + pts.map(p => `${p[0].toFixed(1)}px ${p[1].toFixed(1)}px`).join(', ') + ')';
+    }
 
-    overlay.appendChild(oldLayer);
-    overlay.appendChild(flapLayer);
-    qrBoxEl.appendChild(overlay);
+    function roundRectPath(ctx, x, y, w, h, r) {
+        const rr = Math.min(r, w / 2, h / 2);
+        ctx.beginPath();
+        ctx.moveTo(x + rr, y);
+        ctx.arcTo(x + w, y, x + w, y + h, rr);
+        ctx.arcTo(x + w, y + h, x, y + h, rr);
+        ctx.arcTo(x, y + h, x, y, rr);
+        ctx.arcTo(x, y, x + w, y, rr);
+        ctx.closePath();
+    }
 
-    setTimeout(() => {
-        if (overlay.parentNode) overlay.remove();
-    }, 680);
-};
+    /**
+     * 生成顶层 Egern 纸面的离屏快照贴图（包含卡片上的真实 Egern 二维码图像、胶囊与标题轮廓），
+     * 用于在纸张卷起翻面时，通过 2D 镜像反射矩阵在白色纸背上印出真实的正面二维码微透墨印影
+     */
+    function ensureTopSheetSnapshot(state, w, h) {
+        const qrImg = state.topSheet ? state.topSheet.querySelector('img.qr-img-primary') : null;
+        const imgReady = Boolean(qrImg && qrImg.complete && qrImg.naturalWidth > 0);
+        const snapKey = `${w}x${h}_${imgReady ? (qrImg.src || '').slice(-24) : 'pending'}_${document.body.classList.contains('dark-mode') ? 'd' : 'l'}`;
+        if (state.snapCanvas && state.snapKey === snapKey) {
+            return state.snapCanvas;
+        }
 
-/**
- * 整张前置代理卡片底纸「从右下角卷向左上角」零闪屏联动特效
- * （位于卡片背景层 z-index: 1、文字与二维码内容层 z-index: 6 之下，绝不遮白文字，也不打断 3D 悬停 transform）
- */
-window.playCardSheetPeel = function (cardEl, wasSrActive) {
-    if (!cardEl) return;
-    const prev = cardEl.querySelector('.card-sheet-peel-overlay');
-    if (prev) prev.remove();
-    if (cardEl._sheetPeelTimer) clearTimeout(cardEl._sheetPeelTimer);
+        const c = state.snapCanvas || document.createElement('canvas');
+        c.width = Math.max(1, Math.round(w));
+        c.height = Math.max(1, Math.round(h));
+        const ctx = c.getContext('2d');
+        ctx.clearRect(0, 0, w, h);
 
-    const overlay = document.createElement('div');
-    overlay.className = 'card-sheet-peel-overlay';
-    overlay.setAttribute('aria-hidden', 'true');
+        const isDark = document.body.classList.contains('dark-mode') || !!window.isNightMode;
+        ctx.fillStyle = isDark ? '#18202c' : '#ffffff';
+        ctx.fillRect(0, 0, w, h);
 
-    const sheet = document.createElement('div');
-    sheet.className = 'card-sheet-peel-old ' + (wasSrActive ? 'is-from-sr' : 'is-from-default');
+        // 按真实布局比例将正面二维码与标题绘制到离屏纸面，确保纸背镜像透墨位置 1:1 真实对应
+        const pad = 14;
+        const topBarY = 16;
+        ctx.fillStyle = isDark ? 'rgba(148,163,184,0.35)' : 'rgba(51,65,85,0.45)';
+        roundRectPath(ctx, pad, topBarY, 68, 20, 10);
+        ctx.fill();
 
-    const flap = document.createElement('div');
-    flap.className = 'card-sheet-peel-flap';
+        const qrSize = Math.max(60, w - pad * 2);
+        const qrX = pad;
+        const qrY = 48;
+        if (imgReady) {
+            try {
+                ctx.drawImage(qrImg, qrX + 10, qrY + 10, qrSize - 20, qrSize - 20);
+            } catch (e) {}
+        }
 
-    overlay.appendChild(sheet);
-    overlay.appendChild(flap);
-    cardEl.appendChild(overlay);
+        // 标题与底部状态墨迹条（背面透光模糊感）
+        const titleY = qrY + qrSize + 18;
+        ctx.fillStyle = isDark ? 'rgba(226,232,240,0.55)' : 'rgba(15,23,42,0.65)';
+        roundRectPath(ctx, w * 0.18, titleY, w * 0.64, 11, 5);
+        ctx.fill();
+        ctx.fillStyle = isDark ? 'rgba(148,163,184,0.35)' : 'rgba(100,116,139,0.42)';
+        roundRectPath(ctx, w * 0.28, titleY + 24, w * 0.44, 15, 7);
+        ctx.fill();
 
-    cardEl._sheetPeelTimer = setTimeout(() => {
-        if (overlay.parentNode) overlay.remove();
-        cardEl._sheetPeelTimer = null;
-    }, 680);
-};
+        state.snapCanvas = c;
+        state.snapKey = snapKey;
+        return c;
+    }
+
+    /**
+     * 在 Canvas 2D 上构建被掀起的折页纸背路径（小角阶段带自然柔润的卷曲弧腰与圆筒拱背，大角掀起时平滑舒展为整张纸背）
+     */
+    function traceReflectedBackPathOnCanvas(ctx, foldedPoly, cosT, sinT, D, curlCurve) {
+        if (!foldedPoly || foldedPoly.length < 3) return false;
+        const reflected = foldedPoly.map(p => {
+            const delta = p[0] * cosT + p[1] * sinT - D;
+            const d = delta > 0 ? delta : 0;
+            return {
+                x: p[0] - 2 * d * cosT,
+                y: p[1] - 2 * d * sinT,
+                onFold: Math.abs(delta) < 0.9
+            };
+        });
+
+        ctx.beginPath();
+        if (reflected.length === 3 && curlCurve > 0.01) {
+            const tipIdx = reflected.findIndex(pt => !pt.onFold);
+            if (tipIdx >= 0) {
+                const tip = reflected[tipIdx];
+                const f1 = reflected[(tipIdx + 1) % 3];
+                const f2 = reflected[(tipIdx + 2) % 3];
+                const mx = (f1.x + f2.x) * 0.5;
+                const my = (f1.y + f2.y) * 0.5;
+                const pull = 0.17 * curlCurve;
+                const c1x = (f1.x + tip.x) * 0.5 + (mx - (f1.x + tip.x) * 0.5) * pull;
+                const c1y = (f1.y + tip.y) * 0.5 + (my - (f1.y + tip.y) * 0.5) * pull;
+                const c2x = (f2.x + tip.x) * 0.5 + (mx - (f2.x + tip.x) * 0.5) * pull;
+                const c2y = (f2.y + tip.y) * 0.5 + (my - (f2.y + tip.y) * 0.5) * pull;
+                const archX = mx - cosT * (3.2 * curlCurve);
+                const archY = my - sinT * (3.2 * curlCurve);
+                ctx.moveTo(f1.x, f1.y);
+                ctx.quadraticCurveTo(c1x, c1y, tip.x, tip.y);
+                ctx.quadraticCurveTo(c2x, c2y, f2.x, f2.y);
+                ctx.quadraticCurveTo(archX, archY, f1.x, f1.y);
+                ctx.closePath();
+                return true;
+            }
+        }
+
+        ctx.moveTo(reflected[0].x, reflected[0].y);
+        for (let i = 1; i < reflected.length; i++) {
+            ctx.lineTo(reflected[i].x, reflected[i].y);
+        }
+        ctx.closePath();
+        return true;
+    }
+
+    function drawShadowBand(ctx, foldPts, nx, ny, dist, alpha0, alphaMid) {
+        if (!foldPts || foldPts.length < 2 || dist <= 0.5) return;
+        const A = foldPts[0];
+        const B = foldPts[1];
+        const tx = B[0] - A[0];
+        const ty = B[1] - A[1];
+        const len = Math.hypot(tx, ty) || 1;
+        const ux = (tx / len) * 28;
+        const uy = (ty / len) * 28;
+
+        const p1x = A[0] - ux, p1y = A[1] - uy;
+        const p2x = B[0] + ux, p2y = B[1] + uy;
+        const p3x = p2x + nx * dist, p3y = p2y + ny * dist;
+        const p4x = p1x + nx * dist, p4y = p1y + ny * dist;
+
+        const grad = ctx.createLinearGradient(A[0], A[1], A[0] + nx * dist, A[1] + ny * dist);
+        grad.addColorStop(0, `rgba(15, 23, 42, ${alpha0.toFixed(3)})`);
+        grad.addColorStop(0.42, `rgba(15, 23, 42, ${alphaMid.toFixed(3)})`);
+        grad.addColorStop(1, 'rgba(15, 23, 42, 0)');
+
+        ctx.save();
+        ctx.beginPath();
+        ctx.moveTo(p1x, p1y);
+        ctx.lineTo(p2x, p2y);
+        ctx.lineTo(p3x, p3y);
+        ctx.lineTo(p4x, p4y);
+        ctx.closePath();
+        ctx.fillStyle = grad;
+        ctx.fill();
+        ctx.restore();
+    }
+
+    /**
+     * 当 Egern 纸已经被掀到卡片后面 (s >= 1) 时，在【左上角】用同一套真纸材质绘制回折搭过来的精致小纸角
+     */
+    function drawTopLeftDockedCorner(ctx, state, w, h, isDark) {
+        const d = (w < 235 ? 48 : 54) + (state.tlHoverBoost || 0) * 6;
+        // 1. 搭在清透冰蓝 Shadowrocket 页面左上角投下的柔和立体投影
+        ctx.save();
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
+        ctx.lineTo(d + 11, 0);
+        ctx.lineTo(0, d + 11);
+        ctx.closePath();
+        const shGrad = ctx.createLinearGradient(d * 0.46, d * 0.46, d * 0.64, d * 0.64);
+        shGrad.addColorStop(0, isDark ? 'rgba(0, 0, 0, 0.42)' : 'rgba(15, 23, 42, 0.17)');
+        shGrad.addColorStop(0.55, isDark ? 'rgba(0, 0, 0, 0.14)' : 'rgba(15, 23, 42, 0.05)');
+        shGrad.addColorStop(1, 'rgba(15, 23, 42, 0)');
+        ctx.fillStyle = shGrad;
+        ctx.fill();
+        ctx.restore();
+
+        // 2. 从卡片背面折回左上角的白色 Egern 真纸角面（带微弧纸边与立体明暗）
+        ctx.save();
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
+        ctx.lineTo(d, 0);
+        ctx.quadraticCurveTo(d * 0.53, d * 0.53, 0, d);
+        ctx.closePath();
+        const faceGrad = ctx.createLinearGradient(0, 0, d * 0.56, d * 0.56);
+        if (isDark) {
+            faceGrad.addColorStop(0, '#273449');
+            faceGrad.addColorStop(0.72, '#1f2a3c');
+            faceGrad.addColorStop(1, '#334155');
+        } else {
+            faceGrad.addColorStop(0, '#ffffff');
+            faceGrad.addColorStop(0.68, '#f8fbff');
+            faceGrad.addColorStop(0.90, '#ffffff');
+            faceGrad.addColorStop(1, '#dce6f2');
+        }
+        ctx.fillStyle = faceGrad;
+        ctx.fill();
+
+        // 3. 折角边缘细腻高光脊与纸张裁切厚度线
+        ctx.beginPath();
+        ctx.moveTo(d, 0);
+        ctx.quadraticCurveTo(d * 0.53, d * 0.53, 0, d);
+        ctx.strokeStyle = isDark ? 'rgba(148, 163, 184, 0.38)' : 'rgba(148, 163, 184, 0.48)';
+        ctx.lineWidth = 0.85;
+        ctx.stroke();
+        ctx.restore();
+    }
+
+    function ensureCanvasSize(canvasEl, w, h) {
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        const tw = Math.max(1, Math.round(w * dpr));
+        const th = Math.max(1, Math.round(h * dpr));
+        if (canvasEl.width !== tw || canvasEl.height !== th) {
+            canvasEl.width = tw;
+            canvasEl.height = th;
+        }
+        const ctx = canvasEl.getContext('2d');
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        ctx.clearRect(0, 0, w, h);
+        return ctx;
+    }
+
+    /**
+     * 按当前卷页进度 s ∈ [0, 1] 绘制卡片真纸卷曲、正面二维码镜像透墨与圆筒光影
+     */
+    function renderCardFrame(state) {
+        const cardEl = state.cardEl;
+        if (!cardEl || !cardEl.isConnected) return;
+        const w = cardEl.clientWidth || 276;
+        const h = cardEl.clientHeight || 448;
+        if (w < 20 || h < 20) return;
+
+        const ctx = ensureCanvasSize(state.canvasEl, w, h);
+        const isDark = document.body.classList.contains('dark-mode') || !!window.isNightMode;
+        const s = Math.max(0, Math.min(1, state.s));
+        const baseCorner = w < 235 ? 50 : 58;
+        const dEff = baseCorner + (state.hoverBoost || 0) * (1 - Math.min(1, s * 4));
+
+        // 终态 B：Egern 纸张已完全掀到卡片后面（底下清透 Shadowrocket 页面完整露出，右下角无任何角，角仅在左上角！）
+        if (s >= 0.999) {
+            state.topSheet.style.visibility = 'hidden';
+            state.topSheet.style.pointerEvents = 'none';
+            state.topSheet.style.clipPath = 'polygon(0px 0px, 0px 0px, 0px 0px)';
+            if (state.underPeek) state.underPeek.style.opacity = '0';
+            drawTopLeftDockedCorner(ctx, state, w, h, isDark);
+            if (state.tlDock) {
+                state.tlDock.style.opacity = '1';
+                state.tlDock.style.transform = `scale(${(1 + (state.tlHoverBoost || 0) * 0.08).toFixed(3)})`;
+            }
+            return;
+        }
+
+        state.topSheet.style.visibility = 'visible';
+        state.topSheet.style.pointerEvents = s < 0.05 ? 'auto' : 'none';
+
+        // 模拟右手捏住右下角往左上提拉时的柔和手腕弧度，静态两端严格 45°
+        const theta = (Math.PI / 4) + 0.115 * Math.sin(Math.PI * s);
+        const cosT = Math.cos(theta);
+        const sinT = Math.sin(theta);
+
+        const dStart = w * cosT + h * sinT - (dEff / Math.SQRT2);
+        const dEnd = -38;
+        const D = dStart + (dEnd - dStart) * s;
+
+        const frontRes = clipRectHalfPlane(w, h, cosT, sinT, D, true);
+        const backRes = clipRectHalfPlane(w, h, cosT, sinT, D, false);
+
+        state.topSheet.style.clipPath = frontRes.poly.length >= 3
+            ? polyToClipPath(frontRes.poly)
+            : 'polygon(0px 0px, 0px 0px, 0px 0px)';
+
+        // 右下角底层露出的清雅浅冰蓝微标：仅在 Egern 贴在上面时显示，一掀开立即平滑淡出，保证露出的 Shadowrocket 右下角平整无角
+        if (state.underPeek) {
+            const peekOp = Math.max(0, 1 - s / 0.22);
+            state.underPeek.style.opacity = peekOp.toFixed(3);
+        }
+
+        // 左上角回折纸角：当整张 Egern 纸翻过左上角边缘 (s > 0.80) 时从左上角自然折入
+        if (state.tlDock) {
+            if (s <= 0.80) {
+                state.tlDock.style.opacity = '0';
+                state.tlDock.style.transform = 'scale(0.2)';
+            } else {
+                const k = Math.min(1, (s - 0.80) / 0.20);
+                const easeK = 1 - Math.pow(1 - k, 2.2);
+                ctx.save();
+                ctx.globalAlpha = easeK;
+                drawTopLeftDockedCorner(ctx, state, w, h, isDark);
+                ctx.restore();
+                state.tlDock.style.opacity = easeK.toFixed(3);
+                state.tlDock.style.transform = `scale(${(0.3 + 0.7 * easeK).toFixed(3)})`;
+            }
+        }
+
+        const foldPts = frontRes.foldPts.length >= 2 ? frontRes.foldPts : backRes.foldPts;
+        const liftArc = Math.sin(Math.PI * Math.min(1, s * 1.06));
+        const curlCurve = Math.max(0, 1 - s / 0.22);
+
+        if (foldPts && foldPts.length >= 2 && backRes.poly.length >= 3) {
+            // 1. 投在底层 Shadowrocket 页面上的悬空柔和长阴影
+            const castDist = 6 + 34 * liftArc;
+            drawShadowBand(ctx, foldPts, cosT, sinT, castDist, (isDark ? 0.34 : 0.17) + 0.10 * liftArc, 0.07 + 0.05 * liftArc);
+
+            // 2. 正面纸张靠近卷筒处的柔和弯曲压暗过渡 + 遮蔽阴影（消除生硬折线感，呈现圆润弯曲卷筒体积）
+            const aoDist = 8 + 12 * liftArc;
+            drawShadowBand(ctx, foldPts, -cosT, -sinT, aoDist, isDark ? 0.24 : 0.11, isDark ? 0.08 : 0.04);
+
+            // 3. 180° 镜像翻转过来的真实纸张背面（含正面二维码 10% 真实镜像透墨 + 3D 圆柱高光弧面）
+            const snapCanvas = ensureTopSheetSnapshot(state, w, h);
+            ctx.save();
+            if (traceReflectedBackPathOnCanvas(ctx, backRes.poly, cosT, sinT, D, curlCurve)) {
+                ctx.clip();
+
+                // 3a. 温润铜版纸背面基色
+                ctx.fillStyle = isDark ? '#243042' : '#f9fbfd';
+                ctx.fillRect(0, 0, w, h);
+
+                // 3b. 正面二维码与文字的 2D 刚体镜像透墨印影（让大脑一眼感知到是同一张印着二维码的真纸翻了过来！）
+                if (snapCanvas) {
+                    ctx.save();
+                    ctx.transform(
+                        1 - 2 * cosT * cosT,
+                        -2 * cosT * sinT,
+                        -2 * cosT * sinT,
+                        1 - 2 * sinT * sinT,
+                        2 * D * cosT,
+                        2 * D * sinT
+                    );
+                    ctx.globalAlpha = isDark ? 0.13 : 0.095;
+                    ctx.drawImage(snapCanvas, 0, 0, w, h);
+                    ctx.restore();
+                }
+
+                // 3c. 垂直于卷轴的 3D 圆柱弧面高光与体积明暗渐变
+                const anchor = foldPts[0];
+                const gradSpan = 22 + 72 * liftArc;
+                const cylGrad = ctx.createLinearGradient(
+                    anchor[0], anchor[1],
+                    anchor[0] - cosT * gradSpan, anchor[1] - sinT * gradSpan
+                );
+                if (isDark) {
+                    cylGrad.addColorStop(0, 'rgba(15, 23, 42, 0.55)');
+                    cylGrad.addColorStop(0.15, 'rgba(148, 163, 184, 0.42)');
+                    cylGrad.addColorStop(0.45, 'rgba(51, 65, 85, 0.15)');
+                    cylGrad.addColorStop(1, 'rgba(15, 23, 42, 0.45)');
+                } else {
+                    cylGrad.addColorStop(0, 'rgba(148, 163, 184, 0.34)');
+                    cylGrad.addColorStop(0.14, 'rgba(255, 255, 255, 0.95)');
+                    cylGrad.addColorStop(0.42, 'rgba(255, 255, 255, 0.30)');
+                    cylGrad.addColorStop(0.84, 'rgba(203, 213, 225, 0.22)');
+                    cylGrad.addColorStop(1, 'rgba(148, 163, 184, 0.36)');
+                }
+                ctx.fillStyle = cylGrad;
+                ctx.fillRect(0, 0, w, h);
+            }
+            ctx.restore();
+
+            // 3d. 纸背裁切边缘细腻厚度线
+            ctx.save();
+            if (traceReflectedBackPathOnCanvas(ctx, backRes.poly, cosT, sinT, D, curlCurve)) {
+                ctx.strokeStyle = isDark ? 'rgba(148, 163, 184, 0.32)' : 'rgba(148, 163, 184, 0.44)';
+                ctx.lineWidth = 0.8;
+                ctx.lineJoin = 'round';
+                ctx.stroke();
+            }
+            ctx.restore();
+        }
+    }
+
+    function easePaperMotion(t) {
+        return t < 0.5
+            ? 4 * t * t * t
+            : 1 - Math.pow(-2 * t + 2, 3) / 2;
+    }
+
+    function animateHoverValue(state, prop, targetVal) {
+        const rafKey = prop + '_raf';
+        if (state[rafKey]) cancelAnimationFrame(state[rafKey]);
+        const step = () => {
+            if (state.animRaf) { state[rafKey] = null; return; }
+            const cur = state[prop] || 0;
+            const diff = targetVal - cur;
+            if (Math.abs(diff) < 0.2) {
+                state[prop] = targetVal;
+                state[rafKey] = null;
+                renderCardFrame(state);
+                return;
+            }
+            state[prop] = cur + diff * 0.26;
+            renderCardFrame(state);
+            state[rafKey] = requestAnimationFrame(step);
+        };
+        state[rafKey] = requestAnimationFrame(step);
+    }
+
+    function mountCard(cardEl, initialSrActive) {
+        if (!cardEl) return;
+        const topSheet = cardEl.querySelector('.proxy-sheet-top');
+        const canvasEl = cardEl.querySelector('canvas.proxy-peel-canvas');
+        if (!topSheet || !canvasEl) return;
+
+        const underPeek = cardEl.querySelector('.under-br-peek');
+        const tlDock = cardEl.querySelector('.proxy-tl-dock');
+        const hitBr = cardEl.querySelector('.proxy-corner-hit.is-br');
+        const hitTl = cardEl.querySelector('.proxy-corner-hit.is-tl');
+
+        const state = {
+            cardEl,
+            topSheet,
+            canvasEl,
+            underPeek,
+            tlDock,
+            hitBr,
+            hitTl,
+            s: initialSrActive ? 1 : 0,
+            hoverBoost: 0,
+            tlHoverBoost: 0,
+            animRaf: null,
+            snapCanvas: null,
+            snapKey: ''
+        };
+        cardEl._origamiState = state;
+        mountedCards.add(state);
+
+        if (hitBr) {
+            hitBr.addEventListener('mouseenter', () => {
+                if (state.s === 0 && !state.animRaf) animateHoverValue(state, 'hoverBoost', 9);
+            });
+            hitBr.addEventListener('mouseleave', () => {
+                if (!state.animRaf) animateHoverValue(state, 'hoverBoost', 0);
+            });
+        }
+        if (hitTl) {
+            hitTl.addEventListener('mouseenter', () => {
+                if (state.s >= 0.999 && !state.animRaf) animateHoverValue(state, 'tlHoverBoost', 1);
+            });
+            hitTl.addEventListener('mouseleave', () => {
+                if (!state.animRaf) animateHoverValue(state, 'tlHoverBoost', 0);
+            });
+        }
+
+        if (typeof ResizeObserver === 'function') {
+            const ro = new ResizeObserver(() => {
+                if (!cardEl.isConnected) {
+                    ro.disconnect();
+                    mountedCards.delete(state);
+                    return;
+                }
+                state.snapKey = '';
+                renderCardFrame(state);
+            });
+            ro.observe(cardEl);
+            state.ro = ro;
+        }
+
+        requestAnimationFrame(() => renderCardFrame(state));
+    }
+
+    function invalidateCardSnapshot(cardEl) {
+        const st = cardEl && cardEl._origamiState;
+        if (st) {
+            st.snapKey = '';
+            renderCardFrame(st);
+        }
+    }
+
+    function animateCardTo(cardEl, toSrActive, onDone) {
+        const state = cardEl && cardEl._origamiState;
+        if (!state) {
+            if (typeof onDone === 'function') onDone();
+            return;
+        }
+        if (state.animRaf) {
+            cancelAnimationFrame(state.animRaf);
+            state.animRaf = null;
+        }
+        state.hoverBoost = 0;
+        state.tlHoverBoost = 0;
+        state.snapKey = '';
+
+        const isMasked = cardEl.classList.contains('is-unavailable');
+        if (state.hitBr) state.hitBr.style.display = (isMasked || toSrActive) ? 'none' : '';
+        if (state.hitTl) state.hitTl.style.display = (isMasked || !toSrActive) ? 'none' : '';
+
+        const fromS = (!toSrActive && state.s > 0.88) ? 0.87 : state.s;
+        const targetS = toSrActive ? 1 : 0;
+        const duration = 610;
+        const t0 = performance.now();
+
+        const tick = (now) => {
+            const elapsed = Math.min(1, Math.max(0, (now - t0) / duration));
+            const eased = easePaperMotion(elapsed);
+            state.s = fromS + (targetS - fromS) * eased;
+            renderCardFrame(state);
+            if (elapsed < 1) {
+                state.animRaf = requestAnimationFrame(tick);
+            } else {
+                state.s = targetS;
+                state.animRaf = null;
+                renderCardFrame(state);
+                if (typeof onDone === 'function') onDone();
+            }
+        };
+        state.animRaf = requestAnimationFrame(tick);
+    }
+
+    /**
+     * 海报大图弹窗 (#modalQrBox) 同步支持带真实二维码镜像透墨与圆筒光影的双向真纸卷页
+     */
+    function animateModalBox(boxEl, prevImgEl, newImgEl, toSr) {
+        if (!boxEl || !prevImgEl || !newImgEl) return;
+        if (boxEl._modalOrigamiRaf) {
+            cancelAnimationFrame(boxEl._modalOrigamiRaf);
+            boxEl._modalOrigamiRaf = null;
+        }
+        const oldCanvas = boxEl.querySelector('canvas.modal-peel-canvas');
+        if (oldCanvas) oldCanvas.remove();
+
+        const w = boxEl.clientWidth || 310;
+        const h = boxEl.clientHeight || 310;
+        const pad = 16;
+
+        // topImg 是上面那张可掀开/拉回的 Egern 二维码，underImg 是底下的 Shadowrocket 二维码
+        const topImg = toSr ? prevImgEl : newImgEl;
+        if (toSr) {
+            boxEl.insertBefore(newImgEl, prevImgEl);
+            prevImgEl.remove();
+        }
+
+        const peelCanvas = document.createElement('canvas');
+        peelCanvas.className = 'modal-peel-canvas';
+        peelCanvas.setAttribute('aria-hidden', 'true');
+        boxEl.appendChild(peelCanvas);
+
+        const snap = document.createElement('canvas');
+        snap.width = w;
+        snap.height = h;
+        const sctx = snap.getContext('2d');
+        sctx.fillStyle = '#ffffff';
+        sctx.fillRect(0, 0, w, h);
+        try {
+            sctx.drawImage(topImg, pad, pad, w - pad * 2, h - pad * 2);
+        } catch (e) {}
+
+        const fromS = toSr ? 0.03 : 0.90;
+        const targetS = toSr ? 1 : -0.03;
+        const duration = 560;
+        const t0 = performance.now();
+
+        const step = (now) => {
+            const p = Math.min(1, Math.max(0, (now - t0) / duration));
+            const eased = easePaperMotion(p);
+            const s = fromS + (targetS - fromS) * eased;
+            const clampedS = Math.max(0, Math.min(1, s));
+
+            const ctx = ensureCanvasSize(peelCanvas, w, h);
+            const theta = (Math.PI / 4) + 0.10 * Math.sin(Math.PI * clampedS);
+            const cosT = Math.cos(theta);
+            const sinT = Math.sin(theta);
+            const dMax = w * cosT + h * sinT;
+            const D = s < 0 ? (dMax + 24) : (dMax - (dMax + 34) * clampedS);
+
+            const frontRes = clipRectHalfPlane(w, h, cosT, sinT, D, true);
+            const backRes = clipRectHalfPlane(w, h, cosT, sinT, D, false);
+            const foldPts = frontRes.foldPts.length >= 2 ? frontRes.foldPts : backRes.foldPts;
+            const liftArc = Math.sin(Math.PI * Math.min(1, clampedS * 1.05));
+
+            if (foldPts && foldPts.length >= 2) {
+                drawShadowBand(ctx, foldPts, cosT, sinT, 8 + 28 * liftArc, 0.22, 0.08);
+            }
+
+            if (frontRes.poly.length >= 3) {
+                ctx.save();
+                ctx.beginPath();
+                ctx.moveTo(frontRes.poly[0][0], frontRes.poly[0][1]);
+                for (let i = 1; i < frontRes.poly.length; i++) {
+                    ctx.lineTo(frontRes.poly[i][0], frontRes.poly[i][1]);
+                }
+                ctx.closePath();
+                ctx.clip();
+                ctx.drawImage(snap, 0, 0, w, h);
+                if (foldPts && foldPts.length >= 2) {
+                    drawShadowBand(ctx, foldPts, -cosT, -sinT, 12 + 8 * liftArc, 0.11, 0.04);
+                }
+                ctx.restore();
+            }
+
+            if (foldPts && foldPts.length >= 2 && backRes.poly.length >= 3) {
+                ctx.save();
+                if (traceReflectedBackPathOnCanvas(ctx, backRes.poly, cosT, sinT, D, 0)) {
+                    ctx.clip();
+                    ctx.fillStyle = '#f9fbfd';
+                    ctx.fillRect(0, 0, w, h);
+                    ctx.save();
+                    ctx.transform(
+                        1 - 2 * cosT * cosT, -2 * cosT * sinT,
+                        -2 * cosT * sinT, 1 - 2 * sinT * sinT,
+                        2 * D * cosT, 2 * D * sinT
+                    );
+                    ctx.globalAlpha = 0.105;
+                    ctx.drawImage(snap, 0, 0, w, h);
+                    ctx.restore();
+
+                    const anchor = foldPts[0];
+                    const span = 24 + 56 * liftArc;
+                    const cg = ctx.createLinearGradient(anchor[0], anchor[1], anchor[0] - cosT * span, anchor[1] - sinT * span);
+                    cg.addColorStop(0, 'rgba(148, 163, 184, 0.34)');
+                    cg.addColorStop(0.15, 'rgba(255, 255, 255, 0.95)');
+                    cg.addColorStop(0.45, 'rgba(255, 255, 255, 0.28)');
+                    cg.addColorStop(1, 'rgba(148, 163, 184, 0.34)');
+                    ctx.fillStyle = cg;
+                    ctx.fillRect(0, 0, w, h);
+                }
+                ctx.restore();
+
+                ctx.save();
+                if (traceReflectedBackPathOnCanvas(ctx, backRes.poly, cosT, sinT, D, 0)) {
+                    ctx.strokeStyle = 'rgba(148, 163, 184, 0.42)';
+                    ctx.lineWidth = 0.8;
+                    ctx.stroke();
+                }
+                ctx.restore();
+            }
+
+            if (p < 1) {
+                boxEl._modalOrigamiRaf = requestAnimationFrame(step);
+            } else {
+                boxEl._modalOrigamiRaf = null;
+                if (!toSr) {
+                    boxEl.insertBefore(newImgEl, prevImgEl);
+                    if (prevImgEl.parentNode) prevImgEl.remove();
+                }
+                if (peelCanvas.parentNode) peelCanvas.remove();
+            }
+        };
+        boxEl._modalOrigamiRaf = requestAnimationFrame(step);
+    }
+
+    function refreshAll() {
+        mountedCards.forEach(st => {
+            if (!st.cardEl || !st.cardEl.isConnected) {
+                mountedCards.delete(st);
+                return;
+            }
+            st.snapKey = '';
+            renderCardFrame(st);
+        });
+    }
+
+    return {
+        mountCard,
+        invalidateCardSnapshot,
+        animateCardTo,
+        animateModalBox,
+        refreshAll
+    };
+})();
 
 window.downloadModalQrImage = function () {
     const boxEl = document.getElementById('modalQrBox');
@@ -794,17 +1438,18 @@ function openModalWithImage(title, imgSrc, opts) {
     img.src = cache[cleanSrc] || cleanSrc;
 
     if (shouldPeel) {
-        // 零闪屏翻页：先在内存中解码新二维码，就绪后再将新图垫入底层、旧图原地转为顶层从右下角翻向左上角
+        // 零闪屏双向真实折纸：先在内存中解码新二维码，就绪后执行「从右下掀到左上」或「从左上拉回右下」
         let committed = false;
+        const toSr = options.cardTheme === 'sr';
         const commitModalPeel = () => {
             if (committed) return;
             committed = true;
             applyHeaderAndMeta();
-            boxEl.insertBefore(img, prevImgEl);
-            if (typeof window.playPaperPeelOnBox === 'function') {
-                window.playPaperPeelOnBox(boxEl, prevImgEl);
-            } else if (prevImgEl.parentNode) {
-                prevImgEl.remove();
+            if (window.OrigamiPeelEngine && typeof window.OrigamiPeelEngine.animateModalBox === 'function') {
+                window.OrigamiPeelEngine.animateModalBox(boxEl, prevImgEl, img, toSr);
+            } else {
+                boxEl.innerHTML = '';
+                boxEl.appendChild(img);
             }
         };
         if (typeof img.decode === 'function') {
