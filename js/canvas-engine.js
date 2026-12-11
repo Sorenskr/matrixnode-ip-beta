@@ -42,49 +42,20 @@ function loadRealisticBackground() {
 
     const seq = ++bgLoadSeq;
 
-    // 仅在后台显式配置了自定义背景图时才发起网络图片请求，杜绝第三方图源 ORB 拦截报错与首屏阻塞
-    let customUrl = '';
-    if (window.BG_CONFIG && window.BG_CONFIG.mode === 'custom') {
-        customUrl = currentVisualMode === 'night'
-            ? (window.BG_CONFIG.nightUrl || window.BG_CONFIG.dayUrl || '')
-            : (window.BG_CONFIG.dayUrl || window.BG_CONFIG.nightUrl || '');
-        if (customUrl && typeof window.normalizeCloudImageUrl === 'function') {
-            customUrl = window.normalizeCloudImageUrl(customUrl);
+    // 默认使用同源内置高清静态首帧风景图作为视频缓冲前及省电模式下的无缝实景底图（单张固定不轮换，零第三方 ORB 报错）
+    let targetImgUrl = '';
+    const bgCfg = window.BG_CONFIG || {};
+    if (bgCfg.mode === 'custom') {
+        targetImgUrl = currentVisualMode === 'night'
+            ? (bgCfg.nightUrl || bgCfg.dayUrl || '')
+            : (bgCfg.dayUrl || bgCfg.nightUrl || '');
+        if (targetImgUrl && typeof window.normalizeCloudImageUrl === 'function') {
+            targetImgUrl = window.normalizeCloudImageUrl(targetImgUrl);
         }
     }
-
-    if (!customUrl) {
-        // 使用纯 CSS 极光漫游背景层（零外部请求、零 ORB/CORS 报错、毫秒级响应昼夜切换）
-        let auroraBg = document.createElement('div');
-        auroraBg.className = 'mn-cinematic-bg';
-        auroraBg.style.position = 'fixed';
-        auroraBg.style.top = '0';
-        auroraBg.style.left = '0';
-        auroraBg.style.width = '100vw';
-        auroraBg.style.height = '100vh';
-        auroraBg.style.zIndex = '-2';
-        auroraBg.style.pointerEvents = 'none';
-        auroraBg.style.background = currentVisualMode === 'night'
-            ? 'radial-gradient(85% 75% at 18% 16%, rgba(30, 64, 175, 0.42) 0%, transparent 62%), radial-gradient(80% 75% at 86% 82%, rgba(88, 28, 135, 0.34) 0%, transparent 62%), radial-gradient(60% 55% at 52% 45%, rgba(14, 116, 144, 0.18) 0%, transparent 65%), linear-gradient(135deg, #070b14 0%, #0f172a 55%, #111827 100%)'
-            : 'radial-gradient(90% 80% at 12% 12%, rgba(125, 211, 252, 0.62) 0%, transparent 60%), radial-gradient(80% 80% at 88% 88%, rgba(196, 181, 253, 0.58) 0%, transparent 60%), radial-gradient(65% 60% at 55% 32%, rgba(165, 243, 252, 0.42) 0%, transparent 64%), linear-gradient(135deg, #e0e7ff 0%, #dbeafe 50%, #bae6fd 100%)';
-        auroraBg.style.opacity = '0';
-        auroraBg.style.transition = 'opacity 0.75s cubic-bezier(0.4, 0, 0.2, 1)';
-        auroraBg.style.animation = 'cinematicPan 42s linear infinite alternate';
-
-        document.body.appendChild(auroraBg);
-        requestAnimationFrame(() => {
-            if (seq !== bgLoadSeq) {
-                if (auroraBg.parentNode) auroraBg.parentNode.removeChild(auroraBg);
-                return;
-            }
-            auroraBg.style.opacity = '1';
-            document.body.style.background = 'transparent';
-            bgOverlayDiv = auroraBg;
-            setTimeout(() => {
-                if (seq === bgLoadSeq) removeStaleBackgroundDivs(auroraBg);
-            }, 800);
-        });
-        return;
+    if (!targetImgUrl) {
+        const useNightImg = bgCfg.mode === 'night' ? true : (bgCfg.mode === 'day' ? false : (currentVisualMode === 'night'));
+        targetImgUrl = useNightImg ? 'images/bg-night.jpg' : 'images/bg-day.jpg';
     }
 
     let newBg = document.createElement('div');
@@ -94,14 +65,14 @@ function loadRealisticBackground() {
     newBg.style.left = '0';
     newBg.style.width = '100vw';
     newBg.style.height = '100vh';
-    newBg.style.zIndex = '-2';
+    newBg.style.zIndex = '-3';
     newBg.style.pointerEvents = 'none';
-    newBg.style.background = `url("${customUrl}") center/cover no-repeat`;
+    newBg.style.background = `url("${targetImgUrl}") center/cover no-repeat`;
     newBg.style.opacity = '0';
-    newBg.style.transition = 'opacity 1.2s cubic-bezier(0.4, 0, 0.2, 1)';
+    newBg.style.transition = 'opacity 0.9s cubic-bezier(0.4, 0, 0.2, 1)';
     newBg.style.animation = 'cinematicPan 45s linear infinite alternate';
 
-    const overlayColor = currentVisualMode === 'night' ? 'rgba(5, 10, 20, 0.65)' : 'rgba(245, 248, 255, 0.25)';
+    const overlayColor = currentVisualMode === 'night' ? 'rgba(5, 10, 20, 0.42)' : 'rgba(245, 250, 255, 0.08)';
     newBg.style.boxShadow = `inset 0 0 0 3000px ${overlayColor}`;
 
     document.body.appendChild(newBg);
@@ -117,12 +88,12 @@ function loadRealisticBackground() {
         bgOverlayDiv = newBg;
         setTimeout(() => {
             if (seq === bgLoadSeq) removeStaleBackgroundDivs(newBg);
-        }, 1250);
+        }, 1000);
     };
     img.onerror = () => {
         if (newBg && newBg.parentNode) newBg.parentNode.removeChild(newBg);
     };
-    img.src = customUrl;
+    img.src = targetImgUrl;
 }
 
 // ================== 前景 Canvas 动态视觉生态 (VFX) ==================

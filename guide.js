@@ -11,7 +11,7 @@ window.guideJumpTab = function (tabId) {
 const guideTemplateHTML = `
     <div class="guide-friendly-wrap">
         <div class="guide-hero-banner">
-            <div class="guide-hero-title">👋 欢迎使用！一句话看懂这个网站是干嘛的</div>
+            <div class="guide-hero-title">👋 欢迎！一句话看懂这网站是干嘛的</div>
             <p class="guide-hero-desc">
                 不用记任何复杂的电脑词！这个网站就是帮大家<strong>给工作手机连上国外网络（换 IP）、检查网络干不干净、再把手机和 IP 登记到飞书表格里</strong>的工具箱。所有操作都在你自己的浏览器里完成，放心用就行。
             </p>

@@ -2878,10 +2878,10 @@ function cmsSectionBackground(sec) {
         </div>
 
         <div class="cms-subbox mt-15">
-            <div class="cms-subbox-title">🎬 动态视频背景（白天 / 夜间自适应 + 失效自动回退）</div>
+            <div class="cms-subbox-title">🎬 动态视频背景（默认内置单支循环高清实景视频 + 失效自动回退）</div>
             <div class="cms-item-bar" style="margin-top:0; margin-bottom:12px;">
                 <label class="cms-check">
-                    <input type="checkbox" id="cmsVideoEnabled" ${b.videoEnabled ? 'checked' : ''} onchange="cmsSetBg('videoEnabled',this.checked)"> 启用动态视频背景（开启后白天播浅色视频、夜间播深色视频；URL 为空或加载失败时自动回退原背景）
+                    <input type="checkbox" id="cmsVideoEnabled" ${b.videoDisabled === true ? '' : 'checked'} onchange="cmsSetBg('videoEnabled',this.checked)"> 启用动态视频背景（未填下方自定义 URL 时默认单曲循环内置高清视频；取消勾选则仅显示静态背景图）
                 </label>
             </div>
             <div class="cms-grid">
@@ -2916,7 +2916,7 @@ function cmsSectionBackground(sec) {
             </div>
         </div>`;
 
-    return cmsWrapSection(sec, body, b.videoEnabled ? '<span class="cms-sec-stat">🎬 视频背景已开启</span>' : '');
+    return cmsWrapSection(sec, body, b.videoDisabled === true ? '' : '<span class="cms-sec-stat">🎬 视频背景已开启</span>');
 }
 
 /* ---------------- 6. 使用教程 ---------------- */
@@ -3378,6 +3378,9 @@ window.cmsSetBg = function (key, value) {
     cmsDirty = true;
     cmsState.background = cmsState.background || {};
     cmsState.background[key] = value;
+    if (key === 'videoEnabled') {
+        cmsState.background.videoDisabled = !value;
+    }
     if (key === 'mode' || key === 'videoEnabled') renderCmsPanel();
     if (window.SiteContent) {
         window.SiteContent.data = cmsState;

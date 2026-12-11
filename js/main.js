@@ -383,6 +383,7 @@ function toggleTheme() {
     localStorage.setItem('theme', window.isNightMode ? 'night' : 'day');
     applyTheme();
     if (typeof window.createParticles === 'function') window.createParticles();
+    if (typeof window.applyBgVideo === 'function') window.applyBgVideo();
     refreshAdminLogs(); 
     showToast(window.isNightMode ? '🌙 切换至深空星系视效' : '☀️ 切换至自然白昼视效');
 }

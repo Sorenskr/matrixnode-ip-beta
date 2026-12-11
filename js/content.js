@@ -765,8 +765,12 @@
         return window.SiteContent.data || emptyContent();
     };
 
-    /* ---------------- 动态视频背景与声音控制 ---------------- */
+    /* ---------------- 动态视频背景（默认内置单支固定循环 1080p 实景视频，不轮换）与声音控制 ---------------- */
     const BG_VIDEO_MUTE_KEY = 'bgVideoMuted';
+    const BUILTIN_DAY_VIDEO = 'images/bg-day.mp4';
+    const BUILTIN_NIGHT_VIDEO = 'images/bg-night.mp4';
+    const BUILTIN_DAY_POSTER = 'images/bg-day.jpg';
+    const BUILTIN_NIGHT_POSTER = 'images/bg-night.jpg';
 
     window.isBgVideoMuted = function () {
         try {
@@ -778,7 +782,7 @@
         }
     };
 
-    window.updateBgVideoMuteBtn = function () {
+    window.updateBgVideoMuteBtn = function (hasCustomVideoAudio) {
         const btn = document.getElementById('bgVideoMuteBtn');
         const video = document.getElementById('bgVideo');
         const muted = window.isBgVideoMuted();
@@ -788,6 +792,11 @@
             else video.removeAttribute('muted');
         }
         if (btn) {
+            if (hasCustomVideoAudio === false) {
+                btn.style.display = 'none';
+            } else if (hasCustomVideoAudio === true) {
+                btn.style.display = '';
+            }
             btn.textContent = muted ? '🔇' : '🔊';
             btn.title = muted ? '当前静音（点击开启背景视频声音）' : '当前有声（点击静音背景视频）';
             btn.setAttribute('aria-pressed', muted ? 'false' : 'true');
@@ -826,7 +835,6 @@
 
     window.applyBgVideo = function () {
         const video = document.getElementById('bgVideo');
-        window.updateBgVideoMuteBtn();
         if (!video) return;
 
         // 绑定一次性错误兜底监听
@@ -836,32 +844,66 @@
             video.addEventListener('loadeddata', () => {
                 if (video.getAttribute('src')) video.classList.add('is-active');
             });
+            video.addEventListener('canplay', () => {
+                if (video.getAttribute('src')) video.classList.add('is-active');
+            });
         }
 
         const bg = window.BG_CONFIG || (window.SiteContent.data && window.SiteContent.data.background) || {};
-        if (!bg.videoEnabled) {
+        const customDayV = String(bg.dayVideoUrl || '').trim();
+        const customNightV = String(bg.nightVideoUrl || '').trim();
+        const hasAnyCustomVideo = Boolean(customDayV || customNightV);
+
+        // 除非后台显式关闭视频 (videoDisabled === true) 或显式切换为纯自定义静态图片模式且未开视频，否则默认开启内置单支循环高清动态视频
+        const shouldEnableVideo = bg.videoDisabled === true
+            ? false
+            : (bg.mode === 'custom' ? Boolean(bg.videoEnabled) : true);
+
+        if (!shouldEnableVideo) {
+            window.updateBgVideoMuteBtn(false);
             window.fallbackBgVideo();
             return;
         }
 
-        const isNight = document.body.classList.contains('dark-mode') || !!window.isNightMode;
-        const targetUrl = String(isNight ? (bg.nightVideoUrl || '') : (bg.dayVideoUrl || '')).trim();
+        const pageIsNight = document.body.classList.contains('dark-mode') || !!window.isNightMode;
+        const useNightScene = bg.mode === 'night' ? true : (bg.mode === 'day' ? false : pageIsNight);
+
+        const targetUrl = useNightScene
+            ? (customNightV || customDayV || BUILTIN_NIGHT_VIDEO)
+            : (customDayV || BUILTIN_DAY_VIDEO);
+        const posterUrl = useNightScene ? BUILTIN_NIGHT_POSTER : BUILTIN_DAY_POSTER;
+        const isUsingCustomVideo = targetUrl !== BUILTIN_DAY_VIDEO && targetUrl !== BUILTIN_NIGHT_VIDEO;
+
+        window.updateBgVideoMuteBtn(isUsingCustomVideo && hasAnyCustomVideo);
+
         if (!targetUrl) {
             window.fallbackBgVideo();
             return;
         }
 
-        const muted = window.isBgVideoMuted();
+        video.loop = true;
+        video.setAttribute('loop', '');
+        video.setAttribute('playsinline', '');
+        video.setAttribute('webkit-playsinline', '');
+        if (!isUsingCustomVideo) {
+            video.poster = posterUrl;
+        }
+
+        const muted = isUsingCustomVideo ? window.isBgVideoMuted() : true;
         video.muted = muted;
         if (muted) video.setAttribute('muted', '');
         else video.removeAttribute('muted');
 
         if (video.dataset.currentUrl !== targetUrl || video.getAttribute('src') !== targetUrl) {
+            video.classList.remove('is-active');
             video.dataset.currentUrl = targetUrl;
             video.src = targetUrl;
+            try { video.load(); } catch (e) {}
         }
         video.style.display = 'block';
-        video.classList.add('is-active');
+        if (video.readyState >= 2) {
+            video.classList.add('is-active');
+        }
 
         try {
             const p = video.play();
