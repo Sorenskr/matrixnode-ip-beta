@@ -173,6 +173,7 @@
                 name: String(o.name || '').trim(),
                 qrMode: o.qrMode === 'link' ? 'link' : 'image',
                 imgPath: window.normalizeCloudImageUrl(o.imgPath || ''),
+                srImgPath: window.normalizeCloudImageUrl(o.srImgPath || ''),
                 proxyUrl: String(o.proxyUrl || '').trim(),
                 visible: isCardVisible(o),
                 firstOnlineAt: String(o.firstOnlineAt || '2026/10/22 10:00:00').trim(),
@@ -702,6 +703,7 @@
             proxyList: (d.proxyList || []).map(c => {
                 const o = stripCommon(c);
                 if (o.qrMode === 'image') delete o.qrMode;
+                if (!o.srImgPath) delete o.srImgPath;
                 if (!o.proxyUrl) delete o.proxyUrl;
                 if (!o.firstOnlineAt || o.firstOnlineAt === '2026/10/22 10:00:00') delete o.firstOnlineAt;
                 if (o.statusOverride === 'auto') delete o.statusOverride;

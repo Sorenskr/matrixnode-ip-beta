@@ -126,6 +126,15 @@ function buildProxyMetaHtml(item, st) {
 }
 
 const dismissedProxyMasks = new Set();
+const activeShadowrocketCards = new Set();
+
+function getProxySrStateKey(item, idx) {
+    return String((item && item.id) ? item.id : ('idx_' + idx));
+}
+
+function hasProxyShadowrocketQr(item) {
+    return Boolean(item && String(item.srImgPath || '').trim());
+}
 
 /**
  * 点击「点击临时查看」按钮：临时去掉当前卡片的毛玻璃遮罩，显示二维码和一键复制按钮（刷新页面恢复）
@@ -143,12 +152,101 @@ window.dismissProxyMask = function (idx, event) {
         if (maskEl) maskEl.style.display = 'none';
         const copyBtn = cardEl.querySelector('.proxy-copy-btn');
         if (copyBtn) copyBtn.style.display = '';
+        const srCorner = cardEl.querySelector('.proxy-sr-corner');
+        if (srCorner) srCorner.style.display = '';
     }
     if (typeof showToast === 'function') showToast('🔓 已临时解除遮罩（刷新页面后恢复）');
 };
 
 /**
- * 点击前置代理卡片：仅在处于未解除的 down 遮罩态时阻止放大；up / unknown（待检测）或已点「点击临时查看」时正常放大二维码
+ * 点击前置代理卡片右下角 Shadowrocket 翻页折角：在原二维码与 Shadowrocket 二维码之间平滑翻转切换
+ */
+window.toggleProxySrQr = function (idx, event) {
+    if (event && typeof event.stopPropagation === 'function') {
+        event.stopPropagation();
+    }
+    const list = typeof proxyList !== 'undefined' && Array.isArray(proxyList) ? proxyList : [];
+    const item = list[idx];
+    if (!item || !hasProxyShadowrocketQr(item)) return;
+
+    const st = typeof window.getProxyStatus === 'function'
+        ? window.getProxyStatus(item)
+        : { status: 'unknown' };
+    if (st.status === 'down' && !dismissedProxyMasks.has(Number(idx))) {
+        return;
+    }
+
+    const srKey = getProxySrStateKey(item, idx);
+    const nextSrActive = !activeShadowrocketCards.has(srKey);
+    if (nextSrActive) activeShadowrocketCards.add(srKey);
+    else activeShadowrocketCards.delete(srKey);
+
+    const cardEl = document.querySelector(`#proxyGrid .proxy-card[data-proxy-idx="${idx}"]`);
+    if (!cardEl) return;
+
+    cardEl.classList.toggle('is-sr-active', nextSrActive);
+
+    const cornerBtn = cardEl.querySelector('.proxy-sr-corner');
+    if (cornerBtn) {
+        cornerBtn.setAttribute('aria-pressed', nextSrActive ? 'true' : 'false');
+        cornerBtn.title = nextSrActive
+            ? '当前为 Shadowrocket 二维码（再次点击返回原二维码）'
+            : '点击切换为 Shadowrocket 二维码';
+    }
+
+    const srBadge = cardEl.querySelector('.proxy-sr-badge');
+    const qrBox = cardEl.querySelector('.wifi-qr-box');
+    const imgEl = cardEl.querySelector('img.qr-img');
+
+    const applyTargetQr = () => {
+        if (srBadge) srBadge.style.display = nextSrActive ? '' : 'none';
+        if (!imgEl) return;
+        imgEl.style.display = '';
+        const fallbackSpan = imgEl.nextElementSibling;
+        if (fallbackSpan && fallbackSpan.classList && fallbackSpan.classList.contains('emoji-fallback')) {
+            fallbackSpan.style.display = 'none';
+        }
+        if (nextSrActive) {
+            const srRaw = String(item.srImgPath || '').trim();
+            imgEl.setAttribute('data-origin-src', srRaw);
+            imgEl.src = normImg(srRaw);
+        } else if (item.qrMode === 'link') {
+            imgEl.setAttribute('data-origin-src', '');
+            if (cardEl.dataset.primaryQrSrc) {
+                imgEl.src = cardEl.dataset.primaryQrSrc;
+            } else {
+                const rawLink = String(item.proxyUrl || '').trim();
+                if (rawLink && typeof waitForQRCode === 'function') {
+                    waitForQRCode(() => {
+                        QRCode.toDataURL(rawLink, { width: 280, margin: 2 }, (err, dataUrl) => {
+                            if (!err && dataUrl) {
+                                cardEl.dataset.primaryQrSrc = dataUrl;
+                                if (!activeShadowrocketCards.has(srKey)) imgEl.src = dataUrl;
+                            }
+                        });
+                    });
+                }
+            }
+        } else {
+            const origRaw = String(item.imgPath || '').trim();
+            imgEl.setAttribute('data-origin-src', origRaw);
+            imgEl.src = normImg(origRaw);
+        }
+    };
+
+    if (qrBox) {
+        qrBox.classList.remove('is-flipping');
+        void qrBox.offsetWidth;
+        qrBox.classList.add('is-flipping');
+        setTimeout(applyTargetQr, 130);
+        setTimeout(() => qrBox.classList.remove('is-flipping'), 290);
+    } else {
+        applyTargetQr();
+    }
+};
+
+/**
+ * 点击前置代理卡片：仅在处于未解除的 down 遮罩态时阻止放大；up / unknown（待检测）或已点「点击临时查看」时正常放大当前显示的二维码
  */
 window.handleProxyCardClick = function (idx) {
     const list = typeof proxyList !== 'undefined' && Array.isArray(proxyList) ? proxyList : [];
@@ -161,8 +259,19 @@ window.handleProxyCardClick = function (idx) {
         return;
     }
 
+    const srKey = getProxySrStateKey(item, idx);
+    if (hasProxyShadowrocketQr(item) && activeShadowrocketCards.has(srKey)) {
+        openModalWithImage((item.name || '前置代理') + ' · Shadowrocket', normImg(item.srImgPath));
+        return;
+    }
+
     if (item.qrMode === 'link' && item.proxyUrl) {
-        const qrImg = document.querySelector(`#proxyGrid .proxy-card[data-proxy-idx="${idx}"] .qr-img`);
+        const cardEl = document.querySelector(`#proxyGrid .proxy-card[data-proxy-idx="${idx}"]`);
+        if (cardEl && cardEl.dataset.primaryQrSrc) {
+            openModalWithImage(item.name, cardEl.dataset.primaryQrSrc);
+            return;
+        }
+        const qrImg = cardEl ? cardEl.querySelector('.qr-img') : null;
         if (qrImg && qrImg.src && qrImg.src.startsWith('data:image/')) {
             openModalWithImage(item.name, qrImg.src);
             return;
@@ -175,7 +284,7 @@ window.handleProxyCardClick = function (idx) {
             });
         }
     } else {
-        openModalWithImage(item.name, item.imgPath);
+        openModalWithImage(item.name, normImg(item.imgPath));
     }
 };
 
@@ -247,6 +356,11 @@ window.updateProxyCardsInPlace = function () {
         const copyBtn = cardEl.querySelector('.proxy-copy-btn');
         if (copyBtn) {
             copyBtn.style.display = isMasked ? 'none' : '';
+        }
+
+        const srCorner = cardEl.querySelector('.proxy-sr-corner');
+        if (srCorner) {
+            srCorner.style.display = isMasked ? 'none' : '';
         }
 
         const metaEl = cardEl.querySelector('.proxy-meta');
@@ -331,14 +445,21 @@ window.renderStaticCards = function () {
             : { status: 'unknown', dotState: 'unknown', firstOnlineAt: item.firstOnlineAt || '', checkedAgoText: '待检测' };
         const isMasked = st.status === 'down' && !dismissedProxyMasks.has(idx);
         const isLinkMode = item.qrMode === 'link';
-        const rawImgSrc = isLinkMode ? '' : String(item.imgPath || '').trim();
-        const initImgSrc = isLinkMode ? '' : esc(normImg(rawImgSrc));
+        const hasSrQr = hasProxyShadowrocketQr(item);
+        const srKey = getProxySrStateKey(item, idx);
+        if (!hasSrQr) activeShadowrocketCards.delete(srKey);
+        const isSrActive = hasSrQr && activeShadowrocketCards.has(srKey);
+
+        const rawPrimarySrc = isLinkMode ? '' : String(item.imgPath || '').trim();
+        const rawSrSrc = String(item.srImgPath || '').trim();
+        const displayRawSrc = isSrActive ? rawSrSrc : rawPrimarySrc;
+        const initImgSrc = (isLinkMode && !isSrActive) ? '' : esc(normImg(displayRawSrc));
         const dotCls = st.dotClass || `is-${st.dotState || st.status}`;
         const noteText = String(item.manualNote || st.manualNote || '').trim();
         const showHelp = hasCardHelpEnabled(item);
 
         const cardEl = document.createElement('div');
-        cardEl.className = `wifi-card proxy-card ${isMasked ? 'is-unavailable' : 'is-available'}${showHelp ? ' has-help' : ''}`;
+        cardEl.className = `wifi-card proxy-card ${isMasked ? 'is-unavailable' : 'is-available'}${showHelp ? ' has-help' : ''}${hasSrQr ? ' has-sr-qr' : ''}${isSrActive ? ' is-sr-active' : ''}`;
         cardEl.setAttribute('data-proxy-idx', String(idx));
         cardEl.setAttribute('data-proxy-id', String(item.id || ''));
         cardEl.onclick = () => window.handleProxyCardClick(idx);
@@ -347,7 +468,8 @@ window.renderStaticCards = function () {
             <button type="button" class="proxy-copy-btn" style="${isMasked ? 'display:none;' : ''}" onclick="copyProxyUrl(${idx}, event)" title="复制前置代理链接">复制</button>
             ${showHelp ? `<button type="button" class="card-help-btn" title="查看说明" aria-label="查看说明" onclick="event.stopPropagation(); openAnyCardHelp('proxyList', ${idx})">?</button>` : ''}
             <div class="wifi-qr-box">
-                <img src="${initImgSrc}" data-origin-src="${isLinkMode ? '' : esc(rawImgSrc)}" class="qr-img" data-qr-idx="${idx}" alt="${esc(item.name)}" ${isLinkMode ? '' : 'onerror="imgFallback(this)"'}>
+                ${hasSrQr ? `<span class="proxy-sr-badge" style="${isSrActive ? '' : 'display:none;'}">🚀 Shadowrocket</span>` : ''}
+                <img src="${initImgSrc}" data-origin-src="${(isLinkMode && !isSrActive) ? '' : esc(displayRawSrc)}" class="qr-img" data-qr-idx="${idx}" alt="${esc(item.name)}" ${(isLinkMode && !isSrActive) ? '' : 'onerror="imgFallback(this)"'}>
             </div>
             <div class="wifi-card-title proxy-card-title">
                 <span class="proxy-status-dot ${dotCls}" title="${esc(proxyStatusLabel(st))}"></span>
@@ -356,6 +478,15 @@ window.renderStaticCards = function () {
             <div class="proxy-meta">
                 ${buildProxyMetaHtml(item, st)}
             </div>
+            ${hasSrQr ? `
+            <button type="button" class="proxy-sr-corner" style="${isMasked ? 'display:none;' : ''}"
+                    onclick="toggleProxySrQr(${idx}, event)"
+                    aria-pressed="${isSrActive ? 'true' : 'false'}"
+                    title="${isSrActive ? '当前为 Shadowrocket 二维码（再次点击返回原二维码）' : '点击切换为 Shadowrocket 二维码'}">
+                <span class="proxy-sr-corner-bg" aria-hidden="true"></span>
+                <span class="proxy-sr-corner-curl" aria-hidden="true"></span>
+                <span class="proxy-sr-corner-label">Shadowrocket</span>
+            </button>` : ''}
             <div class="proxy-unavail-mask" style="${isMasked ? '' : 'display:none;'}" onclick="event.stopPropagation()">
                 <div class="proxy-unavail-text">暂时无法使用，请联系负责人${noteText ? `<div style="font-size:11.5px;font-weight:500;opacity:0.9;margin-top:4px;">📌 ${esc(noteText)}</div>` : ''}</div>
                 <button type="button" class="proxy-temp-view-btn" onclick="dismissProxyMask(${idx}, event)">点击临时查看</button>
@@ -371,13 +502,16 @@ window.renderStaticCards = function () {
                     QRCode.toDataURL(rawLink, { width: 280, margin: 2 }, (err, dataUrl) => {
                         if (!imgEl) return;
                         if (!err && dataUrl) {
-                            imgEl.src = dataUrl;
-                        } else if (typeof imgFallback === 'function') {
+                            cardEl.dataset.primaryQrSrc = dataUrl;
+                            if (!activeShadowrocketCards.has(srKey)) {
+                                imgEl.src = dataUrl;
+                            }
+                        } else if (!activeShadowrocketCards.has(srKey) && typeof imgFallback === 'function') {
                             imgFallback(imgEl);
                         }
                     });
                 });
-            } else if (imgEl && typeof imgFallback === 'function') {
+            } else if (imgEl && !activeShadowrocketCards.has(srKey) && typeof imgFallback === 'function') {
                 imgFallback(imgEl);
             }
         }
@@ -1354,6 +1488,40 @@ window.cmsFillFirstOnlineNow = function (index) {
     renderCmsPanel();
 };
 
+/** 前置代理卡片：清除已配置的 Shadowrocket 二维码，隐藏前台右下角翻页角标 */
+window.cmsClearProxySrQr = function (index) {
+    const item = (cmsState && cmsState.proxyList || [])[index];
+    if (!item) return;
+    cmsDirty = true;
+    item.srImgPath = '';
+    activeShadowrocketCards.delete(getProxySrStateKey(item, index));
+    if (window.SiteContent && window.SiteContent.data) {
+        window.SiteContent.data = clone(cmsState);
+        window.applySiteContent();
+    }
+    renderCmsPanel();
+    if (typeof showToast === 'function') showToast('🗑 已移除 Shadowrocket 二维码（点击顶部保存后全网生效）');
+};
+
+/** 前置代理卡片：手动输入或清空 Shadowrocket 二维码 URL 失焦后同步前台角标与后台缩略图 */
+window.cmsSyncProxySrUrl = function (index, val) {
+    const item = (cmsState && cmsState.proxyList || [])[index];
+    if (!item) return;
+    cmsDirty = true;
+    const raw = String(val || '').trim();
+    item.srImgPath = raw && typeof window.normalizeCloudImageUrl === 'function'
+        ? window.normalizeCloudImageUrl(raw)
+        : raw;
+    if (!item.srImgPath) {
+        activeShadowrocketCards.delete(getProxySrStateKey(item, index));
+    }
+    if (window.SiteContent && window.SiteContent.data) {
+        window.SiteContent.data = clone(cmsState);
+        window.applySiteContent();
+    }
+    renderCmsPanel();
+};
+
 /* ---------------- 前置代理探测节点管理 (PROXY_Nodes) & 探测间隔配置 ---------------- */
 
 let proxyNodesList = [];
@@ -1924,6 +2092,12 @@ function cmsSectionProxy(group, sec) {
                 <div class="cms-field"><label>二维码图片 URL (imgPath)</label>
                     <input type="text" placeholder="images/proxy1.jpg 或 Drive 链接" value="${esc(c.imgPath || '')}" oninput="cmsSet('${group}',${i},'imgPath',this.value)"></div>
                 ` : ''}
+                <div class="cms-field"><label>🚀 Shadowrocket 二维码 URL (选填，上传后卡片右下角出现翻页标识)</label>
+                    <div style="display:flex; gap:6px;">
+                        <input type="text" placeholder="留空则不显示翻页角标；上传图片后自动填入" value="${esc(c.srImgPath || '')}" oninput="cmsSet('${group}',${i},'srImgPath',this.value)" onchange="cmsSyncProxySrUrl(${i},this.value)">
+                        ${c.srImgPath ? `<button type="button" class="cms-move" style="width:auto; padding:0 10px; white-space:nowrap; color:#ef4444;" onclick="cmsClearProxySrQr(${i})" title="移除 Shadowrocket 二维码并隐藏右下角翻页角标">✕ 清除</button>` : ''}
+                    </div>
+                </div>
                 <div class="cms-field"><label>首次上线时间 (firstOnlineAt)</label>
                     <div style="display:flex; gap:6px;">
                         <input type="text" placeholder="YYYY/MM/DD HH:mm:ss" value="${esc(c.firstOnlineAt || '')}" oninput="cmsSet('${group}',${i},'firstOnlineAt',this.value)">
@@ -1952,6 +2126,10 @@ function cmsSectionProxy(group, sec) {
                     <img id="cmsQrPreview_proxyList_${i}" class="cms-thumb" style="width:44px;height:44px;background:#fff;padding:3px;border-radius:6px;" alt="链接自动生码预览">
                     <span style="font-size:12px;color:var(--text-muted);">已启用「输入链接自动生成」</span>
                 `}
+                ${c.srImgPath ? `<img class="cms-thumb" src="${esc(normImg(c.srImgPath))}" data-origin-src="${esc(c.srImgPath)}" alt="Shadowrocket二维码预览" title="Shadowrocket 二维码预览" onerror="imgFallback(this)">` : ''}
+                <label class="cms-file-btn" title="上传后该卡片右下角自动显示 Shadowrocket 翻页标识">🚀 ${c.srImgPath ? '更换' : '上传'} Shadowrocket 二维码
+                    <input type="file" accept="image/*" onchange="cmsUploadFile(this,'image','${group}',${i},'srImgPath')">
+                </label>
                 ${renderCardHelpUploadBtn(group, i, c)}
                 <button type="button" class="cms-quick-status-btn is-down ${override === 'down' ? 'active' : ''}" onclick="cmsQuickProxyStatus(${i},'down')">🔴 一键强制标红</button>
                 <button type="button" class="cms-quick-status-btn is-up ${override === 'up' ? 'active' : ''}" onclick="cmsQuickProxyStatus(${i},'up')">🟢 一键强制标绿</button>
@@ -3070,6 +3248,7 @@ window.cmsAdd = function (group) {
             name: '新前置代理',
             qrMode: 'image',
             imgPath: '',
+            srImgPath: '',
             proxyUrl: '',
             visible: true,
             firstOnlineAt: cmsNowChinaStr(),
