@@ -823,24 +823,39 @@
         }
     };
 
-    window.fallbackBgVideo = function () {
+    let bgVideoSeq = 0;
+
+    window.fallbackBgVideo = function (smoothFade) {
+        const vSeq = ++bgVideoSeq;
         const video = document.getElementById('bgVideo');
         if (!video) return;
-        try { video.pause(); } catch (e) {}
         video.classList.remove('is-active');
-        video.style.display = 'none';
-        video.removeAttribute('src');
-        video.dataset.currentUrl = '';
+        const finalizeStop = () => {
+            if (vSeq !== bgVideoSeq) return;
+            try { video.pause(); } catch (e) {}
+            video.style.display = 'none';
+            video.removeAttribute('src');
+            video.dataset.currentUrl = '';
+            try { video.load(); } catch (e) {}
+        };
+        if (smoothFade) {
+            setTimeout(finalizeStop, 780);
+        } else {
+            finalizeStop();
+        }
     };
 
-    window.applyBgVideo = function () {
+    window.applyBgVideo = function (explicitWallpaper) {
         const video = document.getElementById('bgVideo');
         if (!video) return;
 
         // 绑定一次性错误兜底监听
         if (!video.dataset.boundEvents) {
             video.dataset.boundEvents = '1';
-            video.addEventListener('error', () => window.fallbackBgVideo());
+            video.addEventListener('error', () => {
+                // 若当前远端视频缓冲失败，静默隐去视频层，保留底层已加载好的同画面高清首帧运镜图
+                video.classList.remove('is-active');
+            });
             video.addEventListener('loadeddata', () => {
                 if (video.getAttribute('src')) video.classList.add('is-active');
             });
@@ -852,40 +867,53 @@
         const bg = window.BG_CONFIG || (window.SiteContent.data && window.SiteContent.data.background) || {};
         const customDayV = String(bg.dayVideoUrl || '').trim();
         const customNightV = String(bg.nightVideoUrl || '').trim();
-        const hasAnyCustomVideo = Boolean(customDayV || customNightV);
+        const hasAnyCustomVideo = Boolean(customDayV || customNightV) && !window.__manualGalleryOverride;
 
-        // 除非后台显式关闭视频 (videoDisabled === true) 或显式切换为纯自定义静态图片模式且未开视频，否则默认开启内置单支循环高清动态视频
         const shouldEnableVideo = bg.videoDisabled === true
             ? false
-            : (bg.mode === 'custom' ? Boolean(bg.videoEnabled) : true);
+            : ((bg.mode === 'custom' && !window.__manualGalleryOverride) ? Boolean(bg.videoEnabled) : true);
 
         if (!shouldEnableVideo) {
             window.updateBgVideoMuteBtn(false);
-            window.fallbackBgVideo();
+            window.fallbackBgVideo(true);
             return;
         }
 
         const pageIsNight = document.body.classList.contains('dark-mode') || !!window.isNightMode;
         const useNightScene = bg.mode === 'night' ? true : (bg.mode === 'day' ? false : pageIsNight);
 
-        const targetUrl = useNightScene
-            ? (customNightV || customDayV || BUILTIN_NIGHT_VIDEO)
-            : (customDayV || BUILTIN_DAY_VIDEO);
-        const posterUrl = useNightScene ? BUILTIN_NIGHT_POSTER : BUILTIN_DAY_POSTER;
-        const isUsingCustomVideo = targetUrl !== BUILTIN_DAY_VIDEO && targetUrl !== BUILTIN_NIGHT_VIDEO;
+        let targetUrl = '';
+        let posterUrl = useNightScene ? BUILTIN_NIGHT_POSTER : BUILTIN_DAY_POSTER;
+        let isUsingCustomVideo = false;
 
-        window.updateBgVideoMuteBtn(isUsingCustomVideo && hasAnyCustomVideo);
+        if (hasAnyCustomVideo) {
+            targetUrl = useNightScene ? (customNightV || customDayV) : (customDayV || customNightV);
+            isUsingCustomVideo = Boolean(targetUrl);
+        } else {
+            const wp = explicitWallpaper || (window.WallpaperGallery && window.WallpaperGallery.getCurrent(false));
+            if (!wp || wp.type !== 'video') {
+                // 当前随机/手动抽中的是高清摄影壁纸：平滑淡出视频层，完整呈现底层电影慢运镜高清摄影大图
+                window.updateBgVideoMuteBtn(false);
+                window.fallbackBgVideo(true);
+                return;
+            }
+            targetUrl = wp.video;
+            posterUrl = wp.poster || posterUrl;
+        }
+
+        window.updateBgVideoMuteBtn(isUsingCustomVideo);
 
         if (!targetUrl) {
-            window.fallbackBgVideo();
+            window.fallbackBgVideo(true);
             return;
         }
 
+        const vSeq = ++bgVideoSeq;
         video.loop = true;
         video.setAttribute('loop', '');
         video.setAttribute('playsinline', '');
         video.setAttribute('webkit-playsinline', '');
-        if (!isUsingCustomVideo) {
+        if (!isUsingCustomVideo && posterUrl) {
             video.poster = posterUrl;
         }
 
@@ -894,40 +922,40 @@
         if (muted) video.setAttribute('muted', '');
         else video.removeAttribute('muted');
 
+        video.style.display = 'block';
         if (video.dataset.currentUrl !== targetUrl || video.getAttribute('src') !== targetUrl) {
             video.classList.remove('is-active');
             video.dataset.currentUrl = targetUrl;
             video.src = targetUrl;
             try { video.load(); } catch (e) {}
-        }
-        video.style.display = 'block';
-        if (video.readyState >= 2) {
+        } else if (video.readyState >= 2) {
             video.classList.add('is-active');
         }
 
         try {
             const p = video.play();
             if (p && typeof p.then === 'function') {
-                p.catch(() => {
-                    // 若因有声自动播放被浏览器策略拦截，降级为静音自动播放；仍失败则隐藏回退原背景
+                p.catch((err) => {
+                    if (vSeq !== bgVideoSeq) return;
+                    if (err && err.name === 'AbortError') return;
                     if (!video.muted) {
                         video.muted = true;
                         video.setAttribute('muted', '');
                         try {
                             const retry = video.play();
                             if (retry && typeof retry.catch === 'function') {
-                                retry.catch(() => window.fallbackBgVideo());
+                                retry.catch(() => { if (vSeq === bgVideoSeq) video.classList.remove('is-active'); });
                             }
                         } catch (e2) {
-                            window.fallbackBgVideo();
+                            if (vSeq === bgVideoSeq) video.classList.remove('is-active');
                         }
                     } else {
-                        window.fallbackBgVideo();
+                        video.classList.remove('is-active');
                     }
                 });
             }
         } catch (e) {
-            window.fallbackBgVideo();
+            if (vSeq === bgVideoSeq) video.classList.remove('is-active');
         }
     };
 

@@ -38,7 +38,7 @@ body {
 }
 
 body {
-    padding: 2.5vh 24px; height: 100vh; overflow-y: overlay; overflow-x: hidden;
+    padding: 1.8vh 22px; height: 100vh; overflow-y: overlay; overflow-x: hidden;
     background:
         radial-gradient(90% 80% at 10% 10%, rgba(125, 211, 252, 0.55) 0%, transparent 60%),
         radial-gradient(80% 80% at 90% 90%, rgba(196, 181, 253, 0.55) 0%, transparent 60%),
@@ -84,7 +84,7 @@ button.bg-sound-btn.is-unmuted { border-color: #22c55e; box-shadow: 0 0 12px rgb
     display: flex; align-items: center; gap: 8px; flex-wrap: wrap; justify-content: flex-end;
     position: relative;
 }
-.theme-toggle, .feedback-btn {
+.theme-toggle, .feedback-btn, .bg-switch-btn {
     position: static; cursor: pointer;
     padding: 7px 14px;
     background: rgba(255, 255, 255, 0.14);
@@ -95,12 +95,25 @@ button.bg-sound-btn.is-unmuted { border-color: #22c55e; box-shadow: 0 0 12px rgb
     box-shadow: 0 4px 14px rgba(0, 0, 0, 0.14);
     transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
     white-space: nowrap;
+    display: inline-flex; align-items: center; gap: 4px;
 }
-.theme-toggle:hover, .feedback-btn:hover {
+.theme-toggle:hover, .feedback-btn:hover, .bg-switch-btn:hover {
     background: rgba(255, 255, 255, 0.24);
     border-color: rgba(255, 255, 255, 0.5);
     transform: translateY(-1px);
     opacity: 1;
+}
+.bg-switch-icon {
+    display: inline-block;
+    transition: transform 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.bg-switch-btn.is-spinning .bg-switch-icon {
+    animation: bgIconSpin 0.48s cubic-bezier(0.22, 1, 0.36, 1);
+}
+@keyframes bgIconSpin {
+    0%   { transform: rotate(0deg) scale(1); }
+    50%  { transform: rotate(190deg) scale(1.22); }
+    100% { transform: rotate(360deg) scale(1); }
 }
 
 .music-player-widget {
@@ -195,7 +208,7 @@ body.dark-mode .music-disc { border-color: rgba(103, 232, 249, 0.65); }
 
 /* ================== 主容器 & 带浅色几何暗纹的极光顶栏 ================== */
 .container {
-    max-width: 1260px; margin: 0 auto; height: calc(100vh - 5vh); overflow-y: overlay; overflow-x: hidden;
+    max-width: 1260px; margin: 0 auto; height: calc(100vh - 3.6vh); overflow-y: overlay; overflow-x: hidden;
     background: var(--glass-bg);
     backdrop-filter: blur(28px) saturate(165%); -webkit-backdrop-filter: blur(28px) saturate(165%);
     border: 1px solid var(--glass-border); border-radius: 26px;
@@ -208,7 +221,7 @@ body.dark-mode .container {
 
 .header {
     position: relative; overflow: visible; border-radius: 26px 26px 0 0;
-    padding: 22px 32px; display: flex; align-items: center; gap: 20px; justify-content: space-between;
+    padding: 16px 28px; display: flex; align-items: center; gap: 18px; justify-content: space-between;
     color: #fff;
     background:
         radial-gradient(120% 210% at 92% -35%, rgba(56, 189, 248, 0.42) 0%, rgba(56, 189, 248, 0) 56%),
@@ -244,18 +257,18 @@ body.dark-mode .container {
     display: flex; align-items: center; gap: 16px; z-index: 1; min-width: 0; flex: 1;
 }
 .logo-box {
-    display: flex; align-items: center; justify-content: center; width: 54px; height: 54px; flex-shrink: 0;
+    display: flex; align-items: center; justify-content: center; width: 48px; height: 48px; flex-shrink: 0;
     background: rgba(255, 255, 255, 0.95); backdrop-filter: blur(12px); border-radius: 16px; z-index: 1; cursor: pointer;
     border: 1px solid rgba(147, 197, 253, 0.65);
     box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.85), 0 8px 22px rgba(15, 23, 42, 0.24);
     transition: transform 0.25s cubic-bezier(0.16, 1, 0.3, 1), border-color 0.25s ease;
 }
 .logo-box:hover { transform: scale(1.06) rotate(-2deg); border-color: rgba(53, 132, 243, 0.85); }
-.main-logo { width: 36px; height: 36px; border-radius: 8px; object-fit: contain; }
+.main-logo { width: 32px; height: 32px; border-radius: 8px; object-fit: contain; }
 
 .header-title { z-index: 1; min-width: 0; flex: 1; }
 .header-title-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
-.header-title h1 { font-size: 23px; font-weight: 800; letter-spacing: -0.4px; text-shadow: 0 2px 14px rgba(0, 0, 0, 0.3); }
+.header-title h1 { font-size: 21.5px; font-weight: 800; letter-spacing: -0.4px; text-shadow: 0 2px 14px rgba(0, 0, 0, 0.3); }
 .env-pill {
     font-size: 11px; font-weight: 800; letter-spacing: 0.8px;
     padding: 3px 9px; border-radius: 999px;
@@ -265,7 +278,7 @@ body.dark-mode .container {
     box-shadow: 0 2px 10px rgba(245, 158, 11, 0.22);
 }
 .header-badges {
-    display: flex; align-items: center; gap: 7px; flex-wrap: wrap; margin-top: 8px;
+    display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-top: 6px;
 }
 .header-badge {
     display: inline-flex; align-items: center; gap: 4px;
@@ -284,19 +297,19 @@ body.dark-mode .container {
 .header-stats {
     display: flex; align-items: center; z-index: 2;
     background: rgba(15, 23, 42, 0.36); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px);
-    padding: 7px 18px; border-radius: 14px; border: 1px solid rgba(255, 255, 255, 0.20);
+    padding: 5px 15px; border-radius: 13px; border: 1px solid rgba(255, 255, 255, 0.20);
     box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16), 0 8px 20px rgba(0, 0, 0, 0.18);
 }
-.stat-box { display: flex; flex-direction: column; align-items: center; min-width: 58px; }
-.stat-label { font-size: 11px; color: rgba(226, 232, 240, 0.84); font-weight: 600; margin-bottom: 2px; display: flex; align-items: center; gap: 5px; }
-.stat-num { font-size: 19px; font-weight: 800; color: #fff; font-family: Consolas, monospace; text-shadow: 0 2px 8px rgba(0, 0, 0, 0.25); }
-.stat-divider { width: 1px; height: 26px; background: linear-gradient(rgba(255,255,255,0), rgba(255,255,255,0.38), rgba(255,255,255,0)); margin: 0 14px; }
+.stat-box { display: flex; flex-direction: column; align-items: center; min-width: 54px; }
+.stat-label { font-size: 10.5px; color: rgba(226, 232, 240, 0.84); font-weight: 600; margin-bottom: 1px; display: flex; align-items: center; gap: 5px; }
+.stat-num { font-size: 17.5px; font-weight: 800; color: #fff; font-family: Consolas, monospace; text-shadow: 0 2px 8px rgba(0, 0, 0, 0.25); }
+.stat-divider { width: 1px; height: 22px; background: linear-gradient(rgba(255,255,255,0), rgba(255,255,255,0.38), rgba(255,255,255,0)); margin: 0 12px; }
 .pulse-dot { width: 8px; height: 8px; background: #22c55e; border-radius: 50%; display: inline-block; box-shadow: 0 0 8px #22c55e; animation: flashGreen 2s infinite; }
 @keyframes flashGreen { 0%, 100% { opacity: 1; } 50% { opacity: 0.4; } }
 
 /* ================== 苹果风弹性滑动胶囊导航栏 ================== */
 .tabs-nav {
-    display: flex; align-items: center; gap: 6px; padding: 10px 26px;
+    display: flex; align-items: center; gap: 6px; padding: 7px 26px;
     position: relative;
     background: rgba(255, 255, 255, 0.56);
     backdrop-filter: blur(22px) saturate(160%); -webkit-backdrop-filter: blur(22px) saturate(160%);
@@ -308,8 +321,8 @@ body.dark-mode .tabs-nav {
 .tab-glider {
     position: absolute;
     left: 0;
-    top: 10px;
-    height: 36px;
+    top: 7px;
+    height: 34px;
     width: 0;
     border-radius: 12px;
     background: rgba(255, 255, 255, 0.94);
@@ -326,7 +339,7 @@ body.dark-mode .tab-glider {
     box-shadow: 0 4px 16px rgba(37, 99, 235, 0.26), inset 0 1px 0 rgba(255, 255, 255, 0.12);
 }
 .tab-btn {
-    padding: 9px 16px; border: 1px solid transparent; background: transparent;
+    padding: 7.5px 15px; border: 1px solid transparent; background: transparent;
     border-radius: 12px; font-size: 14px; font-weight: 600;
     color: var(--text-muted); position: relative; z-index: 2; cursor: pointer;
     flex-shrink: 0; white-space: nowrap; outline: none;
@@ -349,7 +362,7 @@ body.dark-mode .tab-btn.active {
     box-shadow: none;
 }
 
-.content-body { padding: 28px 32px 36px; }
+.content-body { padding: 18px 28px 30px; }
 .tab-content { display: none; }
 .tab-content.active { display: block; animation: fadeIn 0.28s cubic-bezier(0.16, 1, 0.3, 1); }
 @keyframes fadeIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
@@ -359,15 +372,19 @@ body.dark-mode .tab-btn.active {
     display: flex;
     justify-content: space-between;
     align-items: center;
-    margin-bottom: 6px;
+    margin-bottom: 4px;
 }
 .wifi-section-title {
-    font-size: 16.5px; font-weight: 700; margin-bottom: 6px;
+    font-size: 16px; font-weight: 700; margin-bottom: 4px;
     display: inline-flex; align-items: center; gap: 8px;
     padding-left: 10px; border-left: 3.5px solid var(--accent);
     line-height: 1.3;
 }
-.wifi-section-tip { color: var(--text-muted); font-size: 13px; margin-bottom: 18px; }
+.wifi-section-tip { color: var(--text-muted); font-size: 12.5px; margin-bottom: 11px; }
+#wifi .wifi-section-header.mt-40 {
+    margin-top: 18px;
+    margin-bottom: 8px;
+}
 
 .wifi-help-btn {
     width: 24px; height: 24px; border-radius: 50%;
@@ -393,9 +410,9 @@ body.dark-mode .tab-btn.active {
 
 .compact-grid-5 { display: grid; grid-template-columns: repeat(5, 1fr); gap: 16px; }
 .compact-card {
-    background: var(--glass-card); border: 1px solid var(--glass-border); border-radius: 18px;
-    padding: 18px 14px; text-align: center; position: relative; overflow: visible;
-    display: flex; flex-direction: column; align-items: center; gap: 7px;
+    background: var(--glass-card); border: 1px solid var(--glass-border); border-radius: 16px;
+    padding: 12px 14px; text-align: center; position: relative; overflow: visible;
+    display: flex; flex-direction: column; align-items: center; gap: 5px;
     box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.72), var(--card-shadow); cursor: pointer;
 }
 body.dark-mode .compact-card,
@@ -1317,7 +1334,13 @@ body.dark-mode .cms-vis-switch.is-on .cms-vis-label { color: #3fb950; }
     display: flex;
     flex-direction: column;
     align-items: center;
-    padding-bottom: 14px;
+    padding: 11px 13px 10px;
+}
+.proxy-card .wifi-qr-box {
+    width: 82%;
+    max-width: 198px;
+    margin: 0 auto 5px;
+    padding: 8px;
 }
 .proxy-card.is-unavailable {
     cursor: not-allowed;
@@ -1330,10 +1353,12 @@ body.dark-mode .cms-vis-switch.is-on .cms-vis-label { color: #3fb950; }
     align-items: center;
     justify-content: center;
     text-align: center;
-    margin-top: 8px;
-    margin-bottom: 6px;
-    min-height: 42px;
-    line-height: 1.38;
+    margin-top: 2px;
+    margin-bottom: 3px;
+    min-height: 22px;
+    font-size: 13.5px;
+    font-weight: 700;
+    line-height: 1.32;
     width: 100%;
     padding: 0 4px;
 }
@@ -1409,7 +1434,7 @@ body.dark-mode .cms-vis-switch.is-on .cms-vis-label { color: #3fb950; }
     align-items: center;
     justify-content: space-between;
     gap: 6px;
-    margin-bottom: 10px;
+    margin-bottom: 7px;
     position: relative;
     z-index: 6;
 }
@@ -1503,20 +1528,20 @@ body.dark-mode .proxy-copy-btn {
     box-shadow: inset 0 0 0 1.5px rgba(56, 189, 248, 0.35), 0 6px 18px rgba(14, 165, 233, 0.10);
 }
 
-/* 前置代理卡片底部胶囊化信息区 */
+/* 前置代理卡片底部紧凑胶囊化信息区（缩短底部留白，首屏完整显露卡片下边框） */
 .proxy-meta {
     width: 100%;
-    padding: 8px 6px 0;
-    font-size: 11.5px;
-    line-height: 1.5;
+    padding: 5px 4px 0;
+    font-size: 11px;
+    line-height: 1.35;
     color: var(--text-muted);
     text-align: center;
     border-top: 1px dashed var(--glass-border);
-    margin-top: 4px;
+    margin-top: 2px;
     display: flex;
     flex-direction: column;
     align-items: center;
-    gap: 5px;
+    gap: 3px;
 }
 .proxy-status-capsule-row {
     display: flex;
@@ -1528,9 +1553,9 @@ body.dark-mode .proxy-copy-btn {
     align-items: center;
     justify-content: center;
     max-width: 100%;
-    padding: 2.5px 10px;
+    padding: 2px 9px;
     border-radius: 999px;
-    font-size: 11px;
+    font-size: 10.5px;
     font-weight: 700;
     white-space: nowrap;
     overflow: hidden;
@@ -1569,13 +1594,21 @@ body.dark-mode .proxy-status-capsule.is-down {
 }
 .proxy-meta-foot {
     display: flex;
-    flex-direction: column;
+    flex-direction: row;
+    flex-wrap: wrap;
+    justify-content: center;
     align-items: center;
-    gap: 2px;
+    gap: 2px 5px;
     width: 100%;
+    padding: 0 22px;
+}
+.proxy-meta-sep {
+    color: var(--text-muted);
+    opacity: 0.48;
+    font-size: 10.5px;
 }
 .proxy-meta-chip {
-    font-size: 11px;
+    font-size: 10.5px;
     color: var(--text-muted);
     white-space: nowrap;
     overflow: hidden;
@@ -1699,7 +1732,7 @@ body.dark-mode .proxy-card.is-sr-active {
 /* 双层完整纸面：底层固定是清透极光冰白微蓝的 Shadowrocket 页面，顶层是贴在上面的纯白 Egern 纸张 */
 .proxy-sheet {
     width: 100%;
-    padding: 14px 14px 16px;
+    padding: 11px 13px 10px;
     display: flex;
     flex-direction: column;
     align-items: center;
@@ -1752,8 +1785,8 @@ body.dark-mode .proxy-sheet-top {
     position: absolute;
     right: 0;
     bottom: 0;
-    width: 62px;
-    height: 62px;
+    width: 58px;
+    height: 58px;
     pointer-events: none;
     z-index: 2;
     background: transparent;
@@ -1764,7 +1797,7 @@ body.dark-mode .proxy-sheet-top {
     left: 65%;
     top: 65%;
     transform: translate(-50%, -50%) rotate(-45deg);
-    font-size: 6.8px;
+    font-size: 6.4px;
     font-weight: 800;
     letter-spacing: -0.2px;
     line-height: 1;
@@ -1824,17 +1857,17 @@ button.proxy-corner-hit {
     background: transparent !important;
     box-shadow: none !important;
     cursor: pointer;
-    z-index: 8;
+    z-index: 10;
     user-select: none;
     transform: none !important;
 }
 button.proxy-corner-hit.is-br {
     right: 0;
     bottom: 0;
-    width: 74px;
-    height: 74px;
+    width: 68px;
+    height: 68px;
     border-radius: 0 0 18px 0;
-    clip-path: polygon(100% 0%, 100% 100%, 0% 100%);
+    clip-path: polygon(100% 0%, 100% 100%, 0% 100%, 0% 80%, 80% 0%);
 }
 button.proxy-corner-hit.is-tl {
     left: 0;
@@ -2031,7 +2064,7 @@ body.dark-mode .skeleton-card::before {
     .header-badge { font-size: 10px; padding: 2px 7px; }
     .header-right-cluster { width: 100%; flex-direction: row; align-items: center; justify-content: space-between; gap: 6px; flex-wrap: wrap; margin-left: 0; }
     .header-tools { gap: 5px; }
-    .theme-toggle, .feedback-btn { padding: 5px 10px; font-size: 11px; }
+    .theme-toggle, .feedback-btn, .bg-switch-btn { padding: 5px 9px; font-size: 11px; }
     .music-player-widget.is-touch-open {
         width: min(252px, calc(100vw - 36px));
         height: 40px;
@@ -3013,7 +3046,8 @@ body:not(.no-card-hover) .net-test-card.is-tilting {
 .text-link,
 .modal-action-btn,
 .theme-toggle,
-.feedback-btn {
+.feedback-btn,
+.bg-switch-btn {
     position: relative;
     overflow: hidden;
 }

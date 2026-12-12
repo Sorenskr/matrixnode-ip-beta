@@ -118,6 +118,8 @@ function buildProxyMetaHtml(item, st) {
         ? `<div class="proxy-meta-line proxy-meta-note" title="${esc(noteVal)}">📌 ${esc(noteVal)}</div>`
         : '';
 
+    const firstOnlineFull = String(st.firstOnlineAt || (item && item.firstOnlineAt) || '—').trim();
+    const firstOnlineShort = firstOnlineFull.replace(/\s+\d{1,2}:\d{2}(:\d{2})?$/, '');
     const checkCls = (st.status === 'expired' || st.isExpired) ? 'proxy-meta-expired' : 'proxy-meta-check';
     return `
         <div class="proxy-status-capsule-row">
@@ -125,7 +127,8 @@ function buildProxyMetaHtml(item, st) {
         </div>
         ${noteLine}
         <div class="proxy-meta-foot">
-            <span class="proxy-meta-chip" title="首次上线时间">📅 ${esc(firstOnline)}</span>
+            <span class="proxy-meta-chip" title="首次上线：${esc(firstOnlineFull)}">📅 ${esc(firstOnlineShort)}</span>
+            <span class="proxy-meta-sep" aria-hidden="true">·</span>
             <span class="proxy-meta-chip ${checkCls}" title="最近探测状态">🕒 ${esc(st.checkedAgoText || '待检测')}</span>
         </div>
     `;
@@ -2854,7 +2857,7 @@ function cmsSectionBackground(sec) {
         <div class="cms-grid">
             <div class="cms-field"><label>背景模式</label>
                 <select onchange="cmsSetBg('mode',this.value)">
-                    <option value="auto" ${mode === 'auto' ? 'selected' : ''}>自动（随机摄影图 / 随日夜切换）</option>
+                    <option value="auto" ${mode === 'auto' ? 'selected' : ''}>自动混合画廊（内置 20 支高清视频 + 22 张摄影大图随机/手动切换）</option>
                     <option value="day" ${mode === 'day' ? 'selected' : ''}>白天模式（浅色背景）</option>
                     <option value="night" ${mode === 'night' ? 'selected' : ''}>夜间模式（深色背景）</option>
                     <option value="custom" ${mode === 'custom' ? 'selected' : ''}>自定义图片</option>
@@ -2878,10 +2881,10 @@ function cmsSectionBackground(sec) {
         </div>
 
         <div class="cms-subbox mt-15">
-            <div class="cms-subbox-title">🎬 动态视频背景（默认内置单支循环高清实景视频 + 失效自动回退）</div>
+            <div class="cms-subbox-title">🎬 动态视频与摄影混合画廊（内置 20 支 1080p 视频 + 22 张高清美图）</div>
             <div class="cms-item-bar" style="margin-top:0; margin-bottom:12px;">
                 <label class="cms-check">
-                    <input type="checkbox" id="cmsVideoEnabled" ${b.videoDisabled === true ? '' : 'checked'} onchange="cmsSetBg('videoEnabled',this.checked)"> 启用动态视频背景（未填下方自定义 URL 时默认单曲循环内置高清视频；取消勾选则仅显示静态背景图）
+                    <input type="checkbox" id="cmsVideoEnabled" ${b.videoDisabled === true ? '' : 'checked'} onchange="cmsSetBg('videoEnabled',this.checked)"> 启用动态视频混合（开启时 20 支 1080p 视频与 22 张高清摄影图混合随机播放，顶栏点「🎨 换背景」可随时手动切换；取消勾选则仅随机展示 22 张高清摄影图）
                 </label>
             </div>
             <div class="cms-grid">

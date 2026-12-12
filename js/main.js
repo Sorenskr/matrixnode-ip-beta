@@ -363,7 +363,10 @@ document.addEventListener('DOMContentLoaded', () => {
     applyTheme();
     // 卡片与配置严格等待 content.js 从后台拉取最新数据后再渲染，不在本地预先渲染硬编码旧卡片
     
-    if (typeof window.createParticles === 'function') { window.createParticles(); window.animate(); }
+    if (typeof window.createParticles === 'function') {
+        window.createParticles();
+        if (typeof window.animate === 'function') window.animate();
+    }
     
     if (localStorage.getItem('keepAdminOpen') === 'true') {
         document.getElementById('adminTabBtn').style.display = "block";
@@ -602,28 +605,28 @@ window.OrigamiPeelEngine = (function () {
         ctx.fillRect(0, 0, w, h);
 
         // 按真实布局比例将正面二维码与标题绘制到离屏纸面，确保纸背镜像透墨位置 1:1 真实对应
-        const pad = 14;
-        const topBarY = 16;
+        const pad = 13;
+        const topBarY = 12;
         ctx.fillStyle = isDark ? 'rgba(148,163,184,0.35)' : 'rgba(51,65,85,0.45)';
-        roundRectPath(ctx, pad, topBarY, 68, 20, 10);
+        roundRectPath(ctx, pad, topBarY, 66, 19, 10);
         ctx.fill();
 
-        const qrSize = Math.max(60, w - pad * 2);
-        const qrX = pad;
-        const qrY = 48;
+        const qrSize = Math.min(204, Math.max(60, Math.round(w * 0.80)));
+        const qrX = Math.round((w - qrSize) * 0.5);
+        const qrY = 40;
         if (imgReady) {
             try {
-                ctx.drawImage(qrImg, qrX + 10, qrY + 10, qrSize - 20, qrSize - 20);
+                ctx.drawImage(qrImg, qrX + 8, qrY + 8, qrSize - 16, qrSize - 16);
             } catch (e) {}
         }
 
         // 标题与底部状态墨迹条（背面透光模糊感）
-        const titleY = qrY + qrSize + 18;
+        const titleY = qrY + qrSize + 10;
         ctx.fillStyle = isDark ? 'rgba(226,232,240,0.55)' : 'rgba(15,23,42,0.65)';
-        roundRectPath(ctx, w * 0.18, titleY, w * 0.64, 11, 5);
+        roundRectPath(ctx, w * 0.18, titleY, w * 0.64, 10, 5);
         ctx.fill();
         ctx.fillStyle = isDark ? 'rgba(148,163,184,0.35)' : 'rgba(100,116,139,0.42)';
-        roundRectPath(ctx, w * 0.28, titleY + 24, w * 0.44, 15, 7);
+        roundRectPath(ctx, w * 0.28, titleY + 18, w * 0.44, 13, 6);
         ctx.fill();
 
         state.snapCanvas = c;
@@ -789,7 +792,7 @@ window.OrigamiPeelEngine = (function () {
         const ctx = ensureCanvasSize(state.canvasEl, w, h);
         const isDark = document.body.classList.contains('dark-mode') || !!window.isNightMode;
         const s = Math.max(0, Math.min(1, state.s));
-        const baseCorner = w < 235 ? 50 : 58;
+        const baseCorner = w < 235 ? 48 : 54;
         const dEff = baseCorner + (state.hoverBoost || 0) * (1 - Math.min(1, s * 4));
 
         // 终态 B：Egern 纸张已完全掀到卡片后面（底下清透 Shadowrocket 页面完整露出，右下角无任何角，角仅在左上角！）
