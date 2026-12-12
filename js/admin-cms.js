@@ -172,16 +172,29 @@ function formatProxyCardName(rawName, isSrActive) {
 }
 
 /**
- * 构建掀上去后搭在卡片【左上角】的回折纸角 + 右下/左上二选一静止点击热区 HTML
- * （当 Egern 在上时只有右下角微卷角；掀上去露出 Shadowrocket 后右下角无任何角，角停在左上角）
+ * 构建掀上去后突出在卡片【左上角边框外】的立体卷纸标 + 底下右下角【↘】一键翻回按钮 + 点击热区 HTML
  */
+const EGERN_ICON_SRC = 'images/egern_icon.png?v=20261212g';
+const SR_ICON_SRC = 'images/shadowrocket_icon.png?v=20261212g';
+const UNPEEL_ARROW_SVG = `<svg class="unpeel-arrow-svg" viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path d="M6.2 4.6L16.4 14.8V8.2H19.4V19.4H8.2V16.4H14.8L4.6 6.2L6.2 4.6Z" fill="currentColor"/></svg>`;
+
+function getClientIconSrc(clientName) {
+    return /shadowrocket/i.test(String(clientName || '')) ? SR_ICON_SRC : EGERN_ICON_SRC;
+}
+
 function buildOrigamiCornersAndHitsHtml(idx, item, isSrActive, isMasked) {
     const primaryClient = getProxyPrimaryClientLabel(item && item.name);
+    const primaryIcon = getClientIconSrc(primaryClient);
     return `
         <canvas class="proxy-peel-canvas" aria-hidden="true"></canvas>
         <div class="proxy-tl-dock" aria-hidden="true" style="${isSrActive ? 'opacity:1;transform:scale(1);' : 'opacity:0;transform:scale(0.2);'}">
-            <span class="proxy-tl-dock-label">${esc(primaryClient)}</span>
+            <span class="proxy-tl-dock-label"><img src="${primaryIcon}" alt="" class="corner-mini-icon"><span>${esc(primaryClient)}</span></span>
         </div>
+        <button type="button" class="proxy-br-unpeel-btn"
+                style="${(isMasked || !isSrActive) ? 'opacity:0;pointer-events:none;transform:scale(0.65);' : 'opacity:1;pointer-events:auto;transform:scale(1);'}"
+                onclick="toggleProxySrQr(${idx}, event)"
+                title="点击右下角或按 Esc 顺滑翻回 ${esc(primaryClient)} 二维码"
+                aria-label="顺滑翻回 ${esc(primaryClient)} 二维码">${UNPEEL_ARROW_SVG}</button>
         <button type="button" class="proxy-corner-hit is-br"
                 style="${(isMasked || isSrActive) ? 'display:none;' : ''}"
                 onclick="toggleProxySrQr(${idx}, event)"
@@ -190,7 +203,7 @@ function buildOrigamiCornersAndHitsHtml(idx, item, isSrActive, isMasked) {
         <button type="button" class="proxy-corner-hit is-tl"
                 style="${(isMasked || !isSrActive) ? 'display:none;' : ''}"
                 onclick="toggleProxySrQr(${idx}, event)"
-                title="点击左上角把后面的 ${esc(primaryClient)} 纸张拉下来盖回"
+                title="点击左上角纸卷（或按 Esc）把 ${esc(primaryClient)} 纸张顺滑拉回"
                 aria-label="拉回 ${esc(primaryClient)} 二维码纸张"></button>
     `;
 }
@@ -218,8 +231,14 @@ window.dismissProxyMask = function (idx, event) {
         const isSr = cardEl.classList.contains('is-sr-active');
         const hitBr = cardEl.querySelector('.proxy-corner-hit.is-br');
         const hitTl = cardEl.querySelector('.proxy-corner-hit.is-tl');
+        const unpeelBtn = cardEl.querySelector('.proxy-br-unpeel-btn');
         if (hitBr) hitBr.style.display = isSr ? 'none' : '';
         if (hitTl) hitTl.style.display = isSr ? '' : 'none';
+        if (unpeelBtn) {
+            unpeelBtn.style.opacity = isSr ? '1' : '0';
+            unpeelBtn.style.pointerEvents = isSr ? 'auto' : 'none';
+            unpeelBtn.style.transform = isSr ? 'scale(1)' : 'scale(0.65)';
+        }
     }
     if (typeof showToast === 'function') showToast('🔓 已临时解除遮罩（刷新页面后恢复）');
 };
@@ -258,6 +277,19 @@ window.toggleProxySrQr = function (idx, event) {
 };
 
 /**
+ * 按 Esc 键一键将所有已掀上去（处于 Shadowrocket 态）的前置代理卡片顺滑翻回默认 Egern 纸面
+ */
+window.resetAllPeeledProxyCards = function () {
+    const cards = document.querySelectorAll('#proxyGrid .proxy-card.is-sr-active[data-proxy-idx]');
+    if (!cards.length) return false;
+    cards.forEach(cardEl => {
+        const idx = parseInt(cardEl.getAttribute('data-proxy-idx'), 10);
+        if (!isNaN(idx)) window.toggleProxySrQr(idx);
+    });
+    return true;
+};
+
+/**
  * 点击前置代理卡片：打开高清扫码海报弹窗（支持弹窗内一键撕页切换 Egern / Shadowrocket、复制链接、保存图片）
  */
 window.handleProxyCardClick = function (idx, peelInModal) {
@@ -279,13 +311,15 @@ window.handleProxyCardClick = function (idx, peelInModal) {
     const rawProxyUrl = String(item.proxyUrl || '').trim();
 
     const modalOpts = {
-        badge: isSrActive ? '🚀 Shadowrocket 扫码一键添加' : `📡 ${primaryClient} 扫码一键添加`,
+        badge: isSrActive ? 'Shadowrocket 扫码一键添加' : `${primaryClient} 扫码一键添加`,
+        badgeIcon: isSrActive ? SR_ICON_SRC : getClientIconSrc(primaryClient),
         cardTheme: isSrActive ? 'sr' : 'default',
         copyText: rawProxyUrl,
         copyLabel: '复制前置链接',
         copyToast: '已复制前置链接',
         peelFromPrev: Boolean(peelInModal),
-        switchBtnLabel: hasSr ? (isSrActive ? `📄 拉回 ${primaryClient} 纸张` : '📄 掀开查看 Shadowrocket') : '',
+        showUnpeelCornerBtn: Boolean(hasSr && isSrActive),
+        switchBtnLabel: hasSr ? (isSrActive ? `↘ 翻回 ${primaryClient} 二维码` : '📄 掀开查看 Shadowrocket') : '',
         onSwitchMode: hasSr ? () => {
             window.toggleProxySrQr(idx);
             window.handleProxyCardClick(idx, true);
@@ -400,8 +434,15 @@ window.updateProxyCardsInPlace = function () {
         const isSr = cardEl.classList.contains('is-sr-active');
         const hitBr = cardEl.querySelector('.proxy-corner-hit.is-br');
         const hitTl = cardEl.querySelector('.proxy-corner-hit.is-tl');
+        const unpeelBtn = cardEl.querySelector('.proxy-br-unpeel-btn');
         if (hitBr) hitBr.style.display = (isMasked || isSr) ? 'none' : '';
         if (hitTl) hitTl.style.display = (isMasked || !isSr) ? 'none' : '';
+        if (unpeelBtn) {
+            const showUnpeel = !isMasked && isSr;
+            unpeelBtn.style.opacity = showUnpeel ? '1' : '0';
+            unpeelBtn.style.pointerEvents = showUnpeel ? 'auto' : 'none';
+            unpeelBtn.style.transform = showUnpeel ? 'scale(1)' : 'scale(0.65)';
+        }
 
         const metaHtml = buildProxyMetaHtml(item, st);
         cardEl.querySelectorAll('.proxy-meta').forEach(metaEl => {
@@ -528,7 +569,7 @@ window.renderStaticCards = function () {
             cardEl.innerHTML = `
                 <div class="proxy-sheet proxy-sheet-under">
                     <div class="proxy-card-topbar is-under-topbar">
-                        <span class="proxy-client-pill is-sr">🚀 Shadowrocket</span>
+                        <span class="proxy-client-pill is-sr"><img src="${SR_ICON_SRC}" alt="" class="pill-app-icon" width="15" height="15"><span>Shadowrocket</span></span>
                         <div class="proxy-topbar-actions">
                             <button type="button" class="proxy-copy-btn" style="${(isMasked || !hasProxyUrl) ? 'display:none;' : ''}" onclick="copyProxyUrl(${idx}, event)" title="复制前置代理链接">复制</button>
                             ${showHelp ? `<button type="button" class="card-help-btn is-inline" title="查看说明" aria-label="查看说明" onclick="event.stopPropagation(); openAnyCardHelp('proxyList', ${idx})">?</button>` : ''}
@@ -544,13 +585,13 @@ window.renderStaticCards = function () {
                     </div>
                     <div class="proxy-meta">${metaHtml}</div>
                     <div class="under-br-peek" aria-hidden="true" style="${isSrActive ? 'opacity:0;' : ''}">
-                        <span class="under-br-peek-label">Shadowrocket</span>
+                        <span class="under-br-peek-label"><img src="${SR_ICON_SRC}" alt="" class="corner-mini-icon"><span>Shadowrocket</span></span>
                     </div>
                 </div>
 
                 <div class="proxy-sheet proxy-sheet-top">
                     <div class="proxy-card-topbar">
-                        <span class="proxy-client-pill">📡 ${esc(primaryClient)}</span>
+                        <span class="proxy-client-pill"><img src="${getClientIconSrc(primaryClient)}" alt="" class="pill-app-icon" width="15" height="15"><span>${esc(primaryClient)}</span></span>
                         <div class="proxy-topbar-actions">
                             <button type="button" class="proxy-copy-btn" style="${(isMasked || !hasProxyUrl) ? 'display:none;' : ''}" onclick="copyProxyUrl(${idx}, event)" title="复制前置代理链接">复制</button>
                             ${showHelp ? `<button type="button" class="card-help-btn is-inline" title="查看说明" aria-label="查看说明" onclick="event.stopPropagation(); openAnyCardHelp('proxyList', ${idx})">?</button>` : ''}
@@ -576,7 +617,7 @@ window.renderStaticCards = function () {
         } else {
             cardEl.innerHTML = `
                 <div class="proxy-card-topbar">
-                    <span class="proxy-client-pill">📡 ${esc(primaryClient)}</span>
+                    <span class="proxy-client-pill"><img src="${getClientIconSrc(primaryClient)}" alt="" class="pill-app-icon" width="15" height="15"><span>${esc(primaryClient)}</span></span>
                     <div class="proxy-topbar-actions">
                         <button type="button" class="proxy-copy-btn" style="${(isMasked || !hasProxyUrl) ? 'display:none;' : ''}" onclick="copyProxyUrl(${idx}, event)" title="复制前置代理链接">复制</button>
                         ${showHelp ? `<button type="button" class="card-help-btn is-inline" title="查看说明" aria-label="查看说明" onclick="event.stopPropagation(); openAnyCardHelp('proxyList', ${idx})">?</button>` : ''}

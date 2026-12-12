@@ -1711,14 +1711,61 @@ body.light-mode .proxy-card.is-unavailable .proxy-meta {
     color: #1e293b;
 }
 
-/* ================== 前置代理卡片：清透双层真纸叠放 + Canvas 透墨圆筒卷页 + 右下/左上精致微卷单角 ================== */
+/* 全站统一高清圆角白底 Egern / Shadowrocket 品牌图标微章 */
+.badge-app-icon,
+.pill-app-icon,
+.btn-app-icon {
+    display: inline-block;
+    object-fit: contain;
+    background: #ffffff;
+    border-radius: 4.5px;
+    padding: 1px;
+    flex-shrink: 0;
+    box-shadow: 0 1px 3px rgba(15, 23, 42, 0.16);
+    vertical-align: middle;
+}
+.badge-app-icon {
+    width: 15px;
+    height: 15px;
+    border-radius: 4px;
+}
+.pill-app-icon {
+    width: 15px;
+    height: 15px;
+}
+.btn-app-icon {
+    width: 17px;
+    height: 17px;
+    border-radius: 5px;
+}
+button.btn-with-icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+}
+h4.qr-side-heading {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+}
+.modal-poster-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+}
+
+/* ================== 前置代理卡片：清透双层真纸叠放 + 超出左上边框立体卷纸 + 右下角 ↘ 一键翻回 ================== */
 .proxy-card.has-sr-qr {
     padding: 0;
     background: transparent;
+    overflow: visible;
 }
 .proxy-card.is-sr-active {
     border-color: rgba(56, 189, 248, 0.44);
     box-shadow: 0 10px 28px rgba(14, 165, 233, 0.10), inset 0 1px 0 rgba(255, 255, 255, 0.95);
+    z-index: 4;
 }
 .proxy-card.is-sr-active:hover {
     border-color: rgba(14, 165, 233, 0.68);
@@ -1729,14 +1776,15 @@ body.dark-mode .proxy-card.is-sr-active {
     box-shadow: 0 14px 34px rgba(14, 165, 233, 0.16);
 }
 
-/* 双层完整纸面：底层固定是清透极光冰白微蓝的 Shadowrocket 页面，顶层是贴在上面的纯白 Egern 纸张 */
+/* 双层完整纸面：各自保持 17px 圆角裁切，外部允许 Canvas 绘制超出左上角边框的真实卷纸 */
 .proxy-sheet {
     width: 100%;
     padding: 11px 13px 10px;
     display: flex;
     flex-direction: column;
     align-items: center;
-    border-radius: inherit;
+    border-radius: 17px;
+    overflow: hidden;
     box-sizing: border-box;
 }
 .proxy-sheet-under {
@@ -1785,8 +1833,8 @@ body.dark-mode .proxy-sheet-top {
     position: absolute;
     right: 0;
     bottom: 0;
-    width: 58px;
-    height: 58px;
+    width: 62px;
+    height: 62px;
     pointer-events: none;
     z-index: 2;
     background: transparent;
@@ -1794,12 +1842,15 @@ body.dark-mode .proxy-sheet-top {
 }
 .under-br-peek-label {
     position: absolute;
-    left: 65%;
-    top: 65%;
+    left: 62%;
+    top: 62%;
     transform: translate(-50%, -50%) rotate(-45deg);
-    font-size: 6.4px;
+    display: inline-flex;
+    align-items: center;
+    gap: 1.5px;
+    font-size: 5.8px;
     font-weight: 800;
-    letter-spacing: -0.2px;
+    letter-spacing: -0.25px;
     line-height: 1;
     color: #0284c7;
     white-space: nowrap;
@@ -1807,29 +1858,39 @@ body.dark-mode .proxy-sheet-top {
 body.dark-mode .under-br-peek-label {
     color: #7dd3fc;
 }
-
-/* 高分抗锯齿 Canvas：负责绘制带正面二维码镜像透墨、圆筒弧面高光与柔和环境投影的真纸卷页及左上/右下微卷纸角 */
-canvas.proxy-peel-canvas {
-    position: absolute;
-    inset: 0;
-    width: 100%;
-    height: 100%;
-    z-index: 5;
-    pointer-events: none;
-    display: block;
-    border-radius: inherit;
+.corner-mini-icon {
+    width: 9px;
+    height: 9px;
+    border-radius: 2.5px;
+    background: #ffffff;
+    object-fit: contain;
+    flex-shrink: 0;
+    box-shadow: 0 0.5px 2px rgba(15, 23, 42, 0.18);
 }
 
-/* 掀上去之后停留在卡片【左上角】的回折小纸角文字标签（纸角立体曲面由 Canvas 同步绘制，静止不晃动） */
+/* 外扩 18px 出血空间的高分抗锯齿 Canvas：支持纸张卷上去后真实超出左上角卡片边框外侧并投下柔和立体阴影 */
+canvas.proxy-peel-canvas {
+    position: absolute;
+    left: -18px;
+    top: -18px;
+    width: calc(100% + 36px);
+    height: calc(100% + 36px);
+    z-index: 8;
+    pointer-events: none;
+    display: block;
+    border-radius: 0;
+}
+
+/* 掀上去之后突出在卡片【左上角边框外】的立体卷纸品牌标 */
 .proxy-tl-dock {
     position: absolute;
-    left: 0;
-    top: 0;
-    width: 56px;
-    height: 56px;
-    z-index: 6;
+    left: -8px;
+    top: -8px;
+    width: 64px;
+    height: 64px;
+    z-index: 9;
     pointer-events: none;
-    transform-origin: 0% 0%;
+    transform-origin: 12% 12%;
     will-change: transform, opacity;
 }
 .proxy-tl-dock-label {
@@ -1837,18 +1898,79 @@ canvas.proxy-peel-canvas {
     left: 31%;
     top: 31%;
     transform: translate(-50%, -50%) rotate(-45deg);
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
     font-size: 8.5px;
     font-weight: 800;
-    letter-spacing: 0.15px;
+    letter-spacing: 0.1px;
     line-height: 1;
-    color: #334155;
+    color: #1e293b;
     white-space: nowrap;
 }
+.proxy-tl-dock-label .corner-mini-icon {
+    width: 11px;
+    height: 11px;
+    border-radius: 3px;
+}
 body.dark-mode .proxy-tl-dock-label {
-    color: #cbd5e1;
+    color: #e2e8f0;
 }
 
-/* 二选一静止点击热区（无任何呼吸晃动动画！Egern 面只有右下角热区；掀上去露出 Shadowrocket 后只有左上角热区） */
+/* 已经翻页上去后，底下 Shadowrocket 卡片右下角浮现的【↘】快捷顺滑翻回按钮（点击原地或按 Esc 顺滑拉回上层纸张） */
+button.proxy-br-unpeel-btn {
+    position: absolute;
+    right: 8px;
+    bottom: 8px;
+    width: 26px;
+    height: 26px;
+    padding: 0;
+    margin: 0;
+    border-radius: 8px;
+    border: 1px solid rgba(14, 165, 233, 0.36);
+    background: linear-gradient(135deg, rgba(240, 249, 255, 0.96) 0%, rgba(224, 242, 254, 0.92) 100%);
+    color: #0284c7;
+    box-shadow: 0 3px 10px rgba(2, 132, 199, 0.16), inset 0 1px 0 #ffffff;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    z-index: 11;
+    transition: background 0.2s ease, color 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease, opacity 0.16s ease, transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+}
+body.dark-mode button.proxy-br-unpeel-btn {
+    background: linear-gradient(135deg, rgba(12, 74, 110, 0.92) 0%, rgba(7, 89, 133, 0.90) 100%);
+    border-color: rgba(56, 189, 248, 0.42);
+    color: #bae6fd;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.36);
+}
+button.proxy-br-unpeel-btn .unpeel-arrow-svg {
+    transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+}
+button.proxy-br-unpeel-btn:hover {
+    background: linear-gradient(135deg, #0284c7 0%, #0369a1 100%);
+    border-color: #0284c7;
+    color: #ffffff;
+    box-shadow: 0 6px 16px rgba(2, 132, 199, 0.34);
+    transform: scale(1.08) !important;
+    opacity: 1 !important;
+}
+button.proxy-br-unpeel-btn:hover .unpeel-arrow-svg {
+    transform: translate(1.4px, 1.4px);
+}
+button.proxy-br-unpeel-btn:active {
+    transform: scale(0.95) !important;
+}
+button.modal-br-unpeel-btn {
+    right: 10px;
+    bottom: 10px;
+    width: 30px;
+    height: 30px;
+    border-radius: 9px;
+    z-index: 16;
+}
+
+/* 点击热区（左上热区同步外扩包住超出边框的卷纸，右下掀页热区包住微卷纸角） */
 button.proxy-corner-hit {
     position: absolute;
     padding: 0;
@@ -1870,15 +1992,16 @@ button.proxy-corner-hit.is-br {
     clip-path: polygon(100% 0%, 100% 100%, 0% 100%, 0% 80%, 80% 0%);
 }
 button.proxy-corner-hit.is-tl {
-    left: 0;
-    top: 0;
-    width: 58px;
-    height: 58px;
-    border-radius: 18px 0 0 0;
+    left: -12px;
+    top: -12px;
+    width: 68px;
+    height: 68px;
+    border-radius: 20px 0 0 0;
     clip-path: polygon(0% 0%, 100% 0%, 0% 100%);
 }
 .proxy-card.is-unavailable .proxy-corner-hit,
 .proxy-card.is-unavailable .proxy-tl-dock,
+.proxy-card.is-unavailable .proxy-br-unpeel-btn,
 .proxy-card.is-unavailable canvas.proxy-peel-canvas {
     display: none !important;
 }

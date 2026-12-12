@@ -358,7 +358,25 @@ document.addEventListener('DOMContentLoaded', () => {
     document.addEventListener('keydown', (e) => {
         if ((e.key === 'Enter' || e.key === ' ') && e.target instanceof Element && e.target.matches('[role="button"]')) { e.preventDefault(); e.target.click(); }
     });
-    document.onkeydown = (e) => { if(e.key === 'Escape') { closeWifiModal(); closeFeedbackModal(); closeWifiGuideModal(); closeCardHelp(); } }
+    document.onkeydown = (e) => {
+        if (e.key === 'Escape') {
+            const anyModalOpen = ['wifiModal', 'feedbackModal', 'wifiGuideModal', 'cardHelpModal', 'cmsShortcutModal', 'inboxQrModal', 'inboxImgPreviewModal']
+                .some(id => {
+                    const el = document.getElementById(id);
+                    return el && el.style.display && el.style.display !== 'none';
+                });
+            if (anyModalOpen) {
+                closeWifiModal();
+                closeFeedbackModal();
+                closeWifiGuideModal();
+                closeCardHelp();
+                if (typeof closeShortcutModal === 'function') closeShortcutModal();
+            } else if (typeof window.resetAllPeeledProxyCards === 'function') {
+                // 页面无弹窗打开时，按 Esc 键顺滑将所有已掀上去的卡片翻回默认纸面
+                window.resetAllPeeledProxyCards();
+            }
+        }
+    };
 
     applyTheme();
     // 卡片与配置严格等待 content.js 从后台拉取最新数据后再渲染，不在本地预先渲染硬编码旧卡片
@@ -658,13 +676,14 @@ window.OrigamiPeelEngine = (function () {
                 const f2 = reflected[(tipIdx + 2) % 3];
                 const mx = (f1.x + f2.x) * 0.5;
                 const my = (f1.y + f2.y) * 0.5;
-                const pull = 0.17 * curlCurve;
+                // 更柔润自然的真纸卷曲弧腰与微拱圆筒背
+                const pull = 0.25 * curlCurve;
                 const c1x = (f1.x + tip.x) * 0.5 + (mx - (f1.x + tip.x) * 0.5) * pull;
                 const c1y = (f1.y + tip.y) * 0.5 + (my - (f1.y + tip.y) * 0.5) * pull;
                 const c2x = (f2.x + tip.x) * 0.5 + (mx - (f2.x + tip.x) * 0.5) * pull;
                 const c2y = (f2.y + tip.y) * 0.5 + (my - (f2.y + tip.y) * 0.5) * pull;
-                const archX = mx - cosT * (3.2 * curlCurve);
-                const archY = my - sinT * (3.2 * curlCurve);
+                const archX = mx - cosT * (4.8 * curlCurve);
+                const archY = my - sinT * (4.8 * curlCurve);
                 ctx.moveTo(f1.x, f1.y);
                 ctx.quadraticCurveTo(c1x, c1y, tip.x, tip.y);
                 ctx.quadraticCurveTo(c2x, c2y, f2.x, f2.y);
@@ -673,13 +692,30 @@ window.OrigamiPeelEngine = (function () {
                 return true;
             }
         }
-
-        ctx.moveTo(reflected[0].x, reflected[0].y);
-        for (let i = 1; i < reflected.length; i++) {
-            ctx.lineTo(reflected[i].x, reflected[i].y);
+        // 大面积掀页途中：对折线边赋予柔和微弧圆柱拱度，消除生硬直尺折线感
+        if (reflected.length >= 3) {
+            ctx.moveTo(reflected[0].x, reflected[0].y);
+            for (let i = 1; i < reflected.length; i++) {
+                const prev = reflected[i - 1];
+                const curr = reflected[i];
+                if (prev.onFold && curr.onFold) {
+                    const midX = (prev.x + curr.x) * 0.5 - cosT * 5.5;
+                    const midY = (prev.y + curr.y) * 0.5 - sinT * 5.5;
+                    ctx.quadraticCurveTo(midX, midY, curr.x, curr.y);
+                } else {
+                    ctx.lineTo(curr.x, curr.y);
+                }
+            }
+            const last = reflected[reflected.length - 1];
+            const first = reflected[0];
+            if (last.onFold && first.onFold) {
+                const midX = (last.x + first.x) * 0.5 - cosT * 5.5;
+                const midY = (last.y + first.y) * 0.5 - sinT * 5.5;
+                ctx.quadraticCurveTo(midX, midY, first.x, first.y);
+            }
+            ctx.closePath();
+            return true;
         }
-        ctx.closePath();
-        return true;
     }
 
     function drawShadowBand(ctx, foldPts, nx, ny, dist, alpha0, alphaMid) {
@@ -715,52 +751,86 @@ window.OrigamiPeelEngine = (function () {
     }
 
     /**
-     * 当 Egern 纸已经被掀到卡片后面 (s >= 1) 时，在【左上角】用同一套真纸材质绘制回折搭过来的精致小纸角
+     * 当 Egern 纸已经被掀上去 (s >= 1) 时，在【左上角边框外侧】绘制真实突出边框一点点的 3D 圆筒卷纸与高斯柔和阴影
      */
+    const CANVAS_BLEED = 18;
+
     function drawTopLeftDockedCorner(ctx, state, w, h, isDark) {
-        const d = (w < 235 ? 48 : 54) + (state.tlHoverBoost || 0) * 6;
-        // 1. 搭在清透冰蓝 Shadowrocket 页面左上角投下的柔和立体投影
+        const boost = state.tlHoverBoost || 0;
+        const d = (w < 235 ? 48 : 54) + boost * 5;
+        // 真实探出左上角卡片边框外侧的距离（约 9.5px，悬停微翘至 12px）
+        const out = 9.5 + boost * 2.5;
+
+        // 1. 两侧纸翼绕回卡片背面的微小立体咬合折影（让人眼一眼确认纸张是从左上边框绕到了卡片背面）
         ctx.save();
+        ctx.fillStyle = isDark ? 'rgba(15, 23, 42, 0.72)' : 'rgba(148, 163, 184, 0.58)';
         ctx.beginPath();
-        ctx.moveTo(0, 0);
-        ctx.lineTo(d + 11, 0);
-        ctx.lineTo(0, d + 11);
+        ctx.moveTo(d - 8, 0);
+        ctx.lineTo(d + 3.5, -3.4);
+        ctx.lineTo(d + 1, 0.5);
         ctx.closePath();
-        const shGrad = ctx.createLinearGradient(d * 0.46, d * 0.46, d * 0.64, d * 0.64);
-        shGrad.addColorStop(0, isDark ? 'rgba(0, 0, 0, 0.42)' : 'rgba(15, 23, 42, 0.17)');
-        shGrad.addColorStop(0.55, isDark ? 'rgba(0, 0, 0, 0.14)' : 'rgba(15, 23, 42, 0.05)');
-        shGrad.addColorStop(1, 'rgba(15, 23, 42, 0)');
-        ctx.fillStyle = shGrad;
+        ctx.fill();
+
+        ctx.beginPath();
+        ctx.moveTo(0, d - 8);
+        ctx.lineTo(-3.4, d + 3.5);
+        ctx.lineTo(0.5, d + 1);
+        ctx.closePath();
         ctx.fill();
         ctx.restore();
 
-        // 2. 从卡片背面折回左上角的白色 Egern 真纸角面（带微弧纸边与立体明暗）
-        ctx.save();
-        ctx.beginPath();
-        ctx.moveTo(0, 0);
-        ctx.lineTo(d, 0);
-        ctx.quadraticCurveTo(d * 0.53, d * 0.53, 0, d);
-        ctx.closePath();
-        const faceGrad = ctx.createLinearGradient(0, 0, d * 0.56, d * 0.56);
-        if (isDark) {
-            faceGrad.addColorStop(0, '#273449');
-            faceGrad.addColorStop(0.72, '#1f2a3c');
-            faceGrad.addColorStop(1, '#334155');
-        } else {
-            faceGrad.addColorStop(0, '#ffffff');
-            faceGrad.addColorStop(0.68, '#f8fbff');
-            faceGrad.addColorStop(0.90, '#ffffff');
-            faceGrad.addColorStop(1, '#dce6f2');
-        }
-        ctx.fillStyle = faceGrad;
-        ctx.fill();
+        // 2. 突破左上角边框向外突出的立体圆筒卷纸主体 + 真实高斯模糊双层悬空投影
+        const traceProtrudingRoll = () => {
+            ctx.beginPath();
+            ctx.moveTo(d + 3.5, -3.4);
+            // 饱满自然的圆筒外弧脊，绕过左上角边框外 (-out, -out)
+            ctx.bezierCurveTo(d * 0.34, -out * 1.02, -out * 0.42, -out * 1.05, -out * 0.88, -out * 0.88);
+            ctx.bezierCurveTo(-out * 1.05, -out * 0.42, -out * 1.02, d * 0.34, -3.4, d + 3.5);
+            // 搭在卡片左上角的柔和内凹微卷纸边（中间微拱、两端柔滑收拢）
+            ctx.bezierCurveTo(d * 0.14, d * 0.62, d * 0.62, d * 0.14, d + 3.5, -3.4);
+            ctx.closePath();
+        };
 
-        // 3. 折角边缘细腻高光脊与纸张裁切厚度线
-        ctx.beginPath();
-        ctx.moveTo(d, 0);
-        ctx.quadraticCurveTo(d * 0.53, d * 0.53, 0, d);
-        ctx.strokeStyle = isDark ? 'rgba(148, 163, 184, 0.38)' : 'rgba(148, 163, 184, 0.48)';
+        ctx.save();
+        traceProtrudingRoll();
+        ctx.shadowColor = isDark ? 'rgba(0, 0, 0, 0.54)' : 'rgba(15, 23, 42, 0.23)';
+        ctx.shadowBlur = 11 + boost * 3;
+        ctx.shadowOffsetX = 3.2;
+        ctx.shadowOffsetY = 4.2;
+
+        const rollGrad = ctx.createLinearGradient(-out * 0.9, -out * 0.9, d * 0.44, d * 0.44);
+        if (isDark) {
+            rollGrad.addColorStop(0, '#1e293b');
+            rollGrad.addColorStop(0.20, '#475569');
+            rollGrad.addColorStop(0.50, '#29374d');
+            rollGrad.addColorStop(0.82, '#1e293b');
+            rollGrad.addColorStop(0.94, '#475569');
+            rollGrad.addColorStop(1, '#0f172a');
+        } else {
+            rollGrad.addColorStop(0, '#d5e0ee');
+            rollGrad.addColorStop(0.18, '#ffffff');
+            rollGrad.addColorStop(0.50, '#fcfdff');
+            rollGrad.addColorStop(0.78, '#e8f0f8');
+            rollGrad.addColorStop(0.93, '#ffffff');
+            rollGrad.addColorStop(1, '#cbd5e1');
+        }
+        ctx.fillStyle = rollGrad;
+        ctx.fill();
+        ctx.restore();
+
+        // 3. 卷纸内口微翘立体卷唇与细腻纸张厚度切线
+        ctx.save();
+        traceProtrudingRoll();
+        ctx.strokeStyle = isDark ? 'rgba(148, 163, 184, 0.38)' : 'rgba(148, 163, 184, 0.46)';
         ctx.lineWidth = 0.85;
+        ctx.stroke();
+
+        // 内弧高光亮脊，强化圆润卷曲厚度感
+        ctx.beginPath();
+        ctx.moveTo(-2.2, d + 1.8);
+        ctx.bezierCurveTo(d * 0.13, d * 0.60, d * 0.60, d * 0.13, d + 1.8, -2.2);
+        ctx.strokeStyle = isDark ? 'rgba(226, 232, 240, 0.24)' : 'rgba(255, 255, 255, 0.92)';
+        ctx.lineWidth = 1.25;
         ctx.stroke();
         ctx.restore();
     }
@@ -789,13 +859,31 @@ window.OrigamiPeelEngine = (function () {
         const h = cardEl.clientHeight || 448;
         if (w < 20 || h < 20) return;
 
-        const ctx = ensureCanvasSize(state.canvasEl, w, h);
+        const ctx = ensureCanvasSize(state.canvasEl, w + CANVAS_BLEED * 2, h + CANVAS_BLEED * 2);
+        ctx.save();
+        ctx.translate(CANVAS_BLEED, CANVAS_BLEED);
+
         const isDark = document.body.classList.contains('dark-mode') || !!window.isNightMode;
         const s = Math.max(0, Math.min(1, state.s));
-        const baseCorner = w < 235 ? 48 : 54;
+        const baseCorner = w < 235 ? 52 : 59;
         const dEff = baseCorner + (state.hoverBoost || 0) * (1 - Math.min(1, s * 4));
+        const isMasked = cardEl.classList.contains('is-unavailable');
 
-        // 终态 B：Egern 纸张已完全掀到卡片后面（底下清透 Shadowrocket 页面完整露出，右下角无任何角，角仅在左上角！）
+        // 同步控制底下右下角【↘】一键翻回按钮的丝滑渐显渐隐
+        if (state.unpeelBtn) {
+            if (isMasked || s < 0.72) {
+                state.unpeelBtn.style.opacity = '0';
+                state.unpeelBtn.style.pointerEvents = 'none';
+                state.unpeelBtn.style.transform = 'scale(0.65)';
+            } else {
+                const uOp = Math.min(1, (s - 0.72) / 0.28);
+                state.unpeelBtn.style.opacity = uOp.toFixed(3);
+                state.unpeelBtn.style.pointerEvents = s >= 0.98 ? 'auto' : 'none';
+                state.unpeelBtn.style.transform = `scale(${(0.72 + 0.28 * uOp).toFixed(3)})`;
+            }
+        }
+
+        // 终态 B：Egern 纸张已完全掀上去并在左上角边框外卷起（底下清透 Shadowrocket 页面完整露出，右下角浮现 ↘ 快捷翻回图标）
         if (s >= 0.999) {
             state.topSheet.style.visibility = 'hidden';
             state.topSheet.style.pointerEvents = 'none';
@@ -804,8 +892,10 @@ window.OrigamiPeelEngine = (function () {
             drawTopLeftDockedCorner(ctx, state, w, h, isDark);
             if (state.tlDock) {
                 state.tlDock.style.opacity = '1';
-                state.tlDock.style.transform = `scale(${(1 + (state.tlHoverBoost || 0) * 0.08).toFixed(3)})`;
+                const tlShift = (state.tlHoverBoost || 0) * -1.8;
+                state.tlDock.style.transform = `translate(${tlShift.toFixed(2)}px, ${tlShift.toFixed(2)}px) scale(${(1 + (state.tlHoverBoost || 0) * 0.05).toFixed(3)})`;
             }
+            ctx.restore();
             return;
         }
 
@@ -853,28 +943,43 @@ window.OrigamiPeelEngine = (function () {
 
         const foldPts = frontRes.foldPts.length >= 2 ? frontRes.foldPts : backRes.foldPts;
         const liftArc = Math.sin(Math.PI * Math.min(1, s * 1.06));
-        const curlCurve = Math.max(0, 1 - s / 0.22);
+        const curlCurve = Math.max(0, 1 - s / 0.34);
 
         if (foldPts && foldPts.length >= 2 && backRes.poly.length >= 3) {
-            // 1. 投在底层 Shadowrocket 页面上的悬空柔和长阴影
-            const castDist = 6 + 34 * liftArc;
-            drawShadowBand(ctx, foldPts, cosT, sinT, castDist, (isDark ? 0.34 : 0.17) + 0.10 * liftArc, 0.07 + 0.05 * liftArc);
+            // 1. 投在底层卡片页面内的悬空柔和长阴影（仅裁切在卡片 17px 圆角内）
+            ctx.save();
+            roundRectPath(ctx, 0, 0, w, h, 17);
+            ctx.clip();
+            const castDist = 7 + 36 * liftArc;
+            drawShadowBand(ctx, foldPts, cosT, sinT, castDist, (isDark ? 0.34 : 0.16) + 0.10 * liftArc, 0.06 + 0.05 * liftArc);
+            // 正面纸张靠近卷筒处的柔和弯曲压暗过渡
+            const aoDist = 9 + 13 * liftArc;
+            drawShadowBand(ctx, foldPts, -cosT, -sinT, aoDist, isDark ? 0.22 : 0.10, isDark ? 0.07 : 0.035);
+            ctx.restore();
 
-            // 2. 正面纸张靠近卷筒处的柔和弯曲压暗过渡 + 遮蔽阴影（消除生硬折线感，呈现圆润弯曲卷筒体积）
-            const aoDist = 8 + 12 * liftArc;
-            drawShadowBand(ctx, foldPts, -cosT, -sinT, aoDist, isDark ? 0.24 : 0.11, isDark ? 0.08 : 0.04);
+            // 2. 纸背真实高斯模糊浮空投影（允许自然探出卡片边框外，带来真实悬浮纸张立体感）
+            ctx.save();
+            if (traceReflectedBackPathOnCanvas(ctx, backRes.poly, cosT, sinT, D, curlCurve)) {
+                ctx.shadowColor = isDark ? 'rgba(0, 0, 0, 0.46)' : 'rgba(15, 23, 42, 0.19)';
+                ctx.shadowBlur = 7 + 15 * liftArc;
+                ctx.shadowOffsetX = 1.8 + 4 * liftArc;
+                ctx.shadowOffsetY = 2.4 + 5 * liftArc;
+                ctx.fillStyle = isDark ? '#243042' : '#f9fbfd';
+                ctx.fill();
+            }
+            ctx.restore();
 
-            // 3. 180° 镜像翻转过来的真实纸张背面（含正面二维码 10% 真实镜像透墨 + 3D 圆柱高光弧面）
+            // 3. 180° 镜像翻转过来的真实纸张背面（含正面二维码 10% 真实镜像透墨 + 3D 圆柱高光弧面，支持自然超出边框出血区）
             const snapCanvas = ensureTopSheetSnapshot(state, w, h);
             ctx.save();
             if (traceReflectedBackPathOnCanvas(ctx, backRes.poly, cosT, sinT, D, curlCurve)) {
                 ctx.clip();
 
                 // 3a. 温润铜版纸背面基色
-                ctx.fillStyle = isDark ? '#243042' : '#f9fbfd';
-                ctx.fillRect(0, 0, w, h);
+                ctx.fillStyle = isDark ? '#243042' : '#fafcff';
+                ctx.fillRect(-CANVAS_BLEED, -CANVAS_BLEED, w + CANVAS_BLEED * 2, h + CANVAS_BLEED * 2);
 
-                // 3b. 正面二维码与文字的 2D 刚体镜像透墨印影（让大脑一眼感知到是同一张印着二维码的真纸翻了过来！）
+                // 3b. 正面二维码与文字的 2D 刚体镜像透墨印影
                 if (snapCanvas) {
                     ctx.save();
                     ctx.transform(
@@ -892,38 +997,39 @@ window.OrigamiPeelEngine = (function () {
 
                 // 3c. 垂直于卷轴的 3D 圆柱弧面高光与体积明暗渐变
                 const anchor = foldPts[0];
-                const gradSpan = 22 + 72 * liftArc;
+                const gradSpan = 24 + 76 * liftArc;
                 const cylGrad = ctx.createLinearGradient(
                     anchor[0], anchor[1],
                     anchor[0] - cosT * gradSpan, anchor[1] - sinT * gradSpan
                 );
                 if (isDark) {
-                    cylGrad.addColorStop(0, 'rgba(15, 23, 42, 0.55)');
-                    cylGrad.addColorStop(0.15, 'rgba(148, 163, 184, 0.42)');
-                    cylGrad.addColorStop(0.45, 'rgba(51, 65, 85, 0.15)');
-                    cylGrad.addColorStop(1, 'rgba(15, 23, 42, 0.45)');
+                    cylGrad.addColorStop(0, 'rgba(15, 23, 42, 0.52)');
+                    cylGrad.addColorStop(0.16, 'rgba(148, 163, 184, 0.44)');
+                    cylGrad.addColorStop(0.46, 'rgba(51, 65, 85, 0.14)');
+                    cylGrad.addColorStop(1, 'rgba(15, 23, 42, 0.42)');
                 } else {
-                    cylGrad.addColorStop(0, 'rgba(148, 163, 184, 0.34)');
-                    cylGrad.addColorStop(0.14, 'rgba(255, 255, 255, 0.95)');
-                    cylGrad.addColorStop(0.42, 'rgba(255, 255, 255, 0.30)');
+                    cylGrad.addColorStop(0, 'rgba(148, 163, 184, 0.30)');
+                    cylGrad.addColorStop(0.15, 'rgba(255, 255, 255, 0.96)');
+                    cylGrad.addColorStop(0.44, 'rgba(255, 255, 255, 0.34)');
                     cylGrad.addColorStop(0.84, 'rgba(203, 213, 225, 0.22)');
-                    cylGrad.addColorStop(1, 'rgba(148, 163, 184, 0.36)');
+                    cylGrad.addColorStop(1, 'rgba(148, 163, 184, 0.34)');
                 }
                 ctx.fillStyle = cylGrad;
-                ctx.fillRect(0, 0, w, h);
+                ctx.fillRect(-CANVAS_BLEED, -CANVAS_BLEED, w + CANVAS_BLEED * 2, h + CANVAS_BLEED * 2);
             }
             ctx.restore();
 
             // 3d. 纸背裁切边缘细腻厚度线
             ctx.save();
             if (traceReflectedBackPathOnCanvas(ctx, backRes.poly, cosT, sinT, D, curlCurve)) {
-                ctx.strokeStyle = isDark ? 'rgba(148, 163, 184, 0.32)' : 'rgba(148, 163, 184, 0.44)';
-                ctx.lineWidth = 0.8;
+                ctx.strokeStyle = isDark ? 'rgba(148, 163, 184, 0.34)' : 'rgba(148, 163, 184, 0.45)';
+                ctx.lineWidth = 0.85;
                 ctx.lineJoin = 'round';
                 ctx.stroke();
             }
             ctx.restore();
         }
+        ctx.restore();
     }
 
     function easePaperMotion(t) {
@@ -962,6 +1068,7 @@ window.OrigamiPeelEngine = (function () {
         const tlDock = cardEl.querySelector('.proxy-tl-dock');
         const hitBr = cardEl.querySelector('.proxy-corner-hit.is-br');
         const hitTl = cardEl.querySelector('.proxy-corner-hit.is-tl');
+        const unpeelBtn = cardEl.querySelector('.proxy-br-unpeel-btn');
 
         const state = {
             cardEl,
@@ -971,6 +1078,7 @@ window.OrigamiPeelEngine = (function () {
             tlDock,
             hitBr,
             hitTl,
+            unpeelBtn,
             s: initialSrActive ? 1 : 0,
             hoverBoost: 0,
             tlHoverBoost: 0,
@@ -994,6 +1102,15 @@ window.OrigamiPeelEngine = (function () {
                 if (state.s >= 0.999 && !state.animRaf) animateHoverValue(state, 'tlHoverBoost', 1);
             });
             hitTl.addEventListener('mouseleave', () => {
+                if (!state.animRaf) animateHoverValue(state, 'tlHoverBoost', 0);
+            });
+        }
+        // 悬停在右下角 ↘ 翻回按钮上时，左上角突出的纸卷也联动微微呼吸舒展呼应
+        if (unpeelBtn) {
+            unpeelBtn.addEventListener('mouseenter', () => {
+                if (state.s >= 0.999 && !state.animRaf) animateHoverValue(state, 'tlHoverBoost', 1);
+            });
+            unpeelBtn.addEventListener('mouseleave', () => {
                 if (!state.animRaf) animateHoverValue(state, 'tlHoverBoost', 0);
             });
         }
@@ -1269,13 +1386,40 @@ function renderModalPosterMeta(opts) {
     const cardEl = document.getElementById('wifiModalCard');
     const badgeEl = document.getElementById('modalPosterBadge');
     const actionsEl = document.getElementById('modalActions');
+    const boxEl = document.getElementById('modalQrBox');
 
     if (cardEl) {
         cardEl.classList.toggle('is-sr-theme', options.cardTheme === 'sr');
     }
     if (badgeEl) {
-        badgeEl.textContent = options.badge || '📱 扫码一键配置';
+        badgeEl.innerHTML = '';
+        if (options.badgeIcon) {
+            const ic = document.createElement('img');
+            ic.src = options.badgeIcon;
+            ic.alt = '';
+            ic.className = 'pill-app-icon';
+            ic.width = 16;
+            ic.height = 16;
+            badgeEl.appendChild(ic);
+        }
+        const txt = document.createElement('span');
+        txt.textContent = options.badge || '📱 扫码一键配置';
+        badgeEl.appendChild(txt);
         badgeEl.className = 'modal-poster-badge' + (options.cardTheme === 'sr' ? ' is-sr' : '');
+    }
+    if (boxEl) {
+        const oldCornerBtn = boxEl.querySelector('.modal-br-unpeel-btn');
+        if (oldCornerBtn) oldCornerBtn.remove();
+        if (options.showUnpeelCornerBtn && typeof options.onSwitchMode === 'function') {
+            const cBtn = document.createElement('button');
+            cBtn.type = 'button';
+            cBtn.className = 'proxy-br-unpeel-btn modal-br-unpeel-btn';
+            cBtn.title = '点击顺滑翻回上一层二维码';
+            cBtn.setAttribute('aria-label', '顺滑翻回上一层二维码');
+            cBtn.innerHTML = `<svg class="unpeel-arrow-svg" viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><path d="M6.2 4.6L16.4 14.8V8.2H19.4V19.4H8.2V16.4H14.8L4.6 6.2L6.2 6.2Z" fill="none"/><path d="M6.2 4.6L16.4 14.8V8.2H19.4V19.4H8.2V16.4H14.8L4.6 6.2L6.2 4.6Z" fill="currentColor"/></svg>`;
+            cBtn.onclick = (ev) => { ev.stopPropagation(); options.onSwitchMode(); };
+            boxEl.appendChild(cBtn);
+        }
     }
     if (actionsEl) {
         actionsEl.innerHTML = '';
